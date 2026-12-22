@@ -46,7 +46,7 @@ flowchart LR
 | `src/upi_sentinel/` | Python package with the unit-tested logic |
 | `probes/` | Small checks of what the workspace supports |
 | `tests/` | Tests that run without a workspace |
-| `docs/` | [Setup](docs/setup.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
+| `docs/` | [Setup](docs/setup.md), [simulator](docs/simulator.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
 
 ## Run the checks locally
 

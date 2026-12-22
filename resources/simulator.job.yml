@@ -1,0 +1,34 @@
+resources:
+  jobs:
+    simulate_payments:
+      name: upi-sentinel-simulate-payments-${bundle.target}
+      description: Writes synthetic payments, profiles and fraud labels to the landing volume
+      performance_target: STANDARD
+      max_concurrent_runs: 1
+      tags:
+        project: upi-sentinel
+      parameters:
+        - name: start
+          default: "2026-11-22"
+        - name: days
+          default: "30"
+        - name: new_field_from
+          default: "2026-12-15"
+      tasks:
+        - task_key: simulate
+          environment_key: default
+          timeout_seconds: 3600
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: simulate
+            parameters:
+              - --catalog=${var.catalog}
+              - --start={{job.parameters.start}}
+              - --days={{job.parameters.days}}
+              - --new-field-from={{job.parameters.new_field_from}}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl

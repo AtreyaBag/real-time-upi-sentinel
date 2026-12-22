@@ -4,6 +4,13 @@ bundle:
 include:
   - resources/*.yml
 
+artifacts:
+  upi_sentinel:
+    type: whl
+    build: uv build --wheel
+    # Each deploy gets a new wheel version, so a job never runs a cached older build.
+    dynamic_version: true
+
 variables:
   catalog:
     description: Unity Catalog catalog that holds every UPI Sentinel object for the target
