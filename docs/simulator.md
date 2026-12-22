@@ -17,6 +17,13 @@ On Databricks, the `simulate_payments` job writes to the `landing` volume:
 | `labels/` | Fraud answers: `txn_id`, `pattern`, `episode_id`. For scoring only, never a pipeline input |
 | `manifests/` | Row counts per run, to reconcile the bronze and silver tables against |
 
+```bash
+databricks bundle run simulate_payments -t dev -p upi-sentinel
+```
+
+The default 30-day run takes about 5 minutes on Free Edition serverless compute and writes 117 MB.
+It produced the same row, payment and fraud counts as a local run with the same seed.
+
 ## Fraud patterns, and honest behaviour that looks the same
 
 | Pattern | Fraud | Honest look-alike |
