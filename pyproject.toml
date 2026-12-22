@@ -9,9 +9,10 @@ dependencies = []
 
 [project.scripts]
 simulate = "upi_sentinel.simulator.cli:main"
+check_silver = "upi_sentinel.checks:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "pyyaml>=6", "ruff>=0.12"]
+dev = ["pyspark>=4.1", "pytest>=8", "pyyaml>=6", "ruff>=0.12"]
 
 [build-system]
 requires = ["hatchling"]
@@ -26,6 +27,7 @@ testpaths = ["tests"]
 [tool.ruff]
 line-length = 100
 src = ["src", "tests"]
+builtins = ["spark"]  # Provided by the Lakeflow pipeline runtime
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]

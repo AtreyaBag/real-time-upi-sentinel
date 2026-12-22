@@ -1,0 +1,20 @@
+resources:
+  pipelines:
+    lakehouse:
+      name: upi-sentinel-lakehouse-${bundle.target}
+      catalog: ${var.catalog}
+      schema: silver
+      serverless: true
+      continuous: false
+      channel: current
+      root_path: ../pipelines
+      libraries:
+        - glob:
+            include: ../pipelines/**
+      configuration:
+        upi.catalog: ${var.catalog}
+      environment:
+        dependencies:
+          - --editable ${workspace.file_path}
+      tags:
+        project: upi-sentinel

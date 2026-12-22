@@ -1,0 +1,221 @@
+"""End-to-end edge cases for bronze and silver, run by the edge_cases job in the test target.
+
+Usage: edge_cases.py CATALOG RUN_ID STAGE. The write stages drop files into the landing volume and
+the verify stages check the tables. Every id contains the run id, so runs never affect each other.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+from pyspark.sql import SparkSession
+
+from upi_sentinel.config import Layout
+
+catalog, run_id, stage = sys.argv[1:]
+layout = Layout(catalog)
+spark = SparkSession.builder.getOrCreate()
+spark.conf.set("spark.sql.session.timeZone", "UTC")
+
+PAYER, SHOP = f"payer{run_id}@simbank", f"shop{run_id}@simbiz"
+
+
+def payment(name, **changes):
+    return {
+        "txn_id": f"{run_id}-{name}",
+        "event_ts": "2026-10-01T10:00:00.000Z",
+        "txn_type": "PAY",
+        "payer_vpa": PAYER,
+        "payee_vpa": SHOP,
+        "payee_type": "MERCHANT",
+        "amount": 100.5,
+        "device_id": "dev-1",
+        "city": "Pune",
+        "lat": 18.5,
+        "lon": 73.8,
+        "status": "SUCCESS",
+    } | changes
+
+
+def customer(version, updated_at, city, **changes):
+    return {
+        "customer_id": f"C{run_id}",
+        "vpa": PAYER,
+        "name": "Test Payer",
+        "phone": "+91-0000000000",
+        "account_number": "SIM0",
+        "home_city": city,
+        "kyc_level": "FULL",
+        "version": version,
+        "updated_at": updated_at,
+    } | changes
+
+
+V1 = customer(1, "2026-01-01T00:00:00.000Z", "Pune")
+V2 = customer(2, "2026-06-01T00:00:00.000Z", "Delhi")
+V3 = customer(3, "2026-09-01T00:00:00.000Z", "Kochi")
+MERCHANT = {
+    "merchant_id": f"M{run_id}",
+    "vpa": SHOP,
+    "name": "Test Shop",
+    "category": "grocery",
+    "mcc": "5411",
+    "city": "Pune",
+    "onboarded_at": "2025-01-01T00:00:00.000Z",
+    "version": 1,
+    "updated_at": "2025-01-01T00:00:00.000Z",
+}
+
+
+def write(feed, batch, lines):
+    text = "".join((x if isinstance(x, str) else json.dumps(x)) + "\n" for x in lines)
+    folder = Path(layout.landing_path) / feed
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{feed}-edge-{run_id}-{batch}.jsonl").write_text(text)
+
+
+def write_first():
+    renamed = payment("renamed-field")
+    renamed["AmountPaid"] = renamed.pop("amount")
+    write(
+        "payments",
+        1,
+        [
+            payment("good"),
+            payment("good"),  # Twice in one file
+            "",  # Blank line
+            json.dumps(payment("cut-off"))[:60],  # Broken JSON
+            payment("bad-then-good", amount="N/A"),
+            payment("wrong-type", amount={"value": 100}),
+            renamed,
+            payment("july", event_ts="2026-07-01T00:00:00.000Z"),
+            payment("before-profile", event_ts="2025-12-31T23:59:59.999Z"),
+            payment("boundary", event_ts="2026-09-01T00:00:00.000Z"),
+            payment("unknown-parties", payer_vpa="ghost@simbank", payee_vpa="ghost@simbiz"),
+            payment("mixed-case", payer_vpa=PAYER.upper()),
+            payment("no-location", lat=None, lon=None, city=None),
+        ],
+    )
+    write("payments", "1-empty", [])
+    # Version 3 arrives before version 2
+    write("customers", 1, [V1, V3, V1 | {"customer_id": None}])
+    write("merchants", 1, [MERCHANT, MERCHANT | {"merchant_id": f"X{run_id}", "vpa": "none"}])
+
+
+def write_second():
+    new_field = f"field_{run_id}"  # Never seen before, so the table must gain a column
+    write(
+        "payments",
+        2,
+        [
+            payment("good"),  # Again, in a later file
+            payment("bad-then-good"),
+            payment("new-field", **{new_field: "x"}),
+            payment("very-old", event_ts="2026-02-01T00:00:00.000Z"),
+            payment("june", event_ts="2026-06-15T00:00:00.000Z"),
+        ],
+    )
+    write("customers", 2, [V2, V3])  # The late version, and a repeat
+
+
+# Payment name to the payer city expected after enrichment
+FIRST = {
+    "good": "Kochi",
+    "july": "Pune",  # Version 2 is not known yet
+    "before-profile": None,
+    "boundary": "Kochi",
+    "unknown-parties": None,
+    "mixed-case": "Kochi",
+    "no-location": "Kochi",
+}
+SECOND = FIRST | {
+    "bad-then-good": "Kochi",
+    "new-field": "Kochi",
+    "very-old": "Pune",
+    "june": "Delhi",
+}
+REBUILT = SECOND | {"july": "Delhi"}  # A rebuild applies the late version to old payments
+
+QUARANTINE = {
+    ("bad-then-good", "valid_amount"),
+    ("wrong-type", "valid_amount"),
+    ("renamed-field", "valid_amount"),
+}
+
+
+def rows(query):
+    return [tuple(r) for r in spark.sql(query).collect()]
+
+
+def expect(name, actual, expected):
+    print(f"{'PASS' if actual == expected else 'FAIL'}  {name}")
+    if actual != expected:
+        print(f"      expected {expected}\n      actual   {actual}")
+        failures.append(name)
+
+
+failures = []
+
+
+def verify(cities, history):
+    silver = layout.table("silver", "")
+    mine = f"txn_id LIKE '{run_id}-%'"
+    short = f"substr(txn_id, {len(run_id) + 2})"
+
+    found = rows(f"SELECT {short} FROM {silver}payments WHERE {mine}")
+    expect("clean payments, each once", sorted(found), sorted((n,) for n in cities))
+
+    found = rows(f"SELECT {short}, payer_home_city FROM {silver}payments_enriched WHERE {mine}")
+    expect("payer city at payment time", sorted(found, key=str), sorted(cities.items(), key=str))
+
+    found = rows(f"""SELECT {short}, rule FROM {silver}payments_quarantine
+                     LATERAL VIEW explode(failed_rules) AS rule WHERE {mine}""")
+    expect("quarantined payments and reasons", sorted(found), sorted(QUARANTINE))
+
+    found = rows(f"""SELECT count(*), min(received LIKE '%{run_id}%')
+                     FROM {silver}payments_quarantine
+                     WHERE txn_id IS NULL AND _source_file LIKE '%edge-{run_id}-%'
+                       AND array_contains(failed_rules, 'parseable')""")
+    expect("broken JSON is kept with its text", found, [(1, True)])
+
+    found = rows(f"""SELECT version, home_city, date(__START_AT), date(__END_AT)
+                     FROM {silver}customers WHERE customer_id = 'C{run_id}' ORDER BY version""")
+    expect("customer history", [(v, c, str(s), str(e)) for v, c, s, e in found], history)
+
+    found = rows(f"""SELECT 'customer', failed_rules FROM {silver}customers_quarantine
+                     WHERE _source_file LIKE '%edge-{run_id}-%'
+                     UNION ALL
+                     SELECT 'merchant', failed_rules FROM {silver}merchants_quarantine
+                     WHERE _source_file LIKE '%edge-{run_id}-%'""")
+    expected = [("customer", ["has_customer_id"]), ("merchant", ["valid_vpa"])]
+    expect("quarantined profiles", sorted(found), expected)
+
+
+START_ONLY = [
+    (1, "Pune", "2026-01-01", "2026-09-01"),
+    (3, "Kochi", "2026-09-01", "None"),
+]
+FULL_HISTORY = [
+    (1, "Pune", "2026-01-01", "2026-06-01"),
+    (2, "Delhi", "2026-06-01", "2026-09-01"),
+    (3, "Kochi", "2026-09-01", "None"),
+]
+
+
+def verify_second():
+    verify(SECOND, FULL_HISTORY)
+    [(value,)] = rows(f"""SELECT field_{run_id} FROM {layout.table("bronze", "payments")}
+                          WHERE txn_id = '{run_id}-new-field'""")
+    expect("a new field becomes a bronze column", value, "x")
+
+
+stages = {
+    "write_first": write_first,
+    "verify_first": lambda: verify(FIRST, START_ONLY),
+    "write_second": write_second,
+    "verify_second": verify_second,
+    "verify_rebuilt": lambda: verify(REBUILT, FULL_HISTORY),
+}
+stages[stage]()
+if failures:
+    raise SystemExit(f"{len(failures)} edge cases failed: {', '.join(failures)}")

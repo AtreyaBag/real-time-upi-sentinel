@@ -1,0 +1,86 @@
+# Definition of done
+
+A phase is done only when every line of its section and of the first section is true and has been
+checked. Later phases may be sharpened before they start, never loosened to make them pass.
+
+## Every phase
+
+- [ ] Lint, formatting and all tests pass in CI on `main`.
+- [ ] Each business rule has a test that fails when the rule is broken, including its boundaries.
+- [ ] Known edge cases are listed, and each one is tested or documented as a limit.
+- [ ] It has run on Databricks from the deployed bundle, not only locally.
+- [ ] A second run with no new data changes nothing.
+- [ ] Results are measured and written down. Nothing is estimated.
+- [ ] Docs match what was built, including limits.
+
+## Phase 0: setup
+
+- [x] The bundle validates for every target and deploys to dev.
+- [x] Each platform feature the design depends on is checked, with the result recorded.
+
+## Phase 1: payment simulator
+
+- [x] The same seed gives identical files, and short windows add up to one long window.
+- [x] All five fraud patterns appear, each with an honest look-alike.
+- [x] No feed field reveals which payments are fraud.
+- [x] Late, repeated and malformed rows are present and counted in a manifest.
+- [x] The run on Databricks matches a local run with the same seed.
+
+## Phase 2: bronze and silver
+
+- [ ] Every row that arrives is in bronze, including broken JSON and unknown fields.
+- [ ] Every bronze payment is in silver or in quarantine. None is lost.
+- [ ] Each quarantined row keeps what was received and every rule it failed.
+- [ ] Each payment appears once in silver, whether repeated in one file, across files or across runs.
+- [ ] Late payments, and history loaded after newer data, are kept.
+- [ ] A broken copy of a payment does not hide a good one.
+- [ ] Customer and merchant history has one current version, no gaps and no overlaps, even when
+      changes arrive out of order or a snapshot is repeated.
+- [ ] Each payment gets the profile valid at payment time, and joins never add or remove payments.
+- [ ] A new field in the source does not stop the pipeline.
+- [ ] A full rebuild gives the same payments.
+- [ ] Counts match the simulator's manifest exactly for 30 days in dev.
+
+## Phase 3: features, rules and model
+
+- [ ] Every feature uses only data available before the payment it describes.
+- [ ] Streaming features equal the same features computed in batch, for a sample of days.
+- [ ] The model is tested on days after its training period.
+- [ ] It beats the rule baseline (52% precision, 56% recall), reported for each fraud pattern.
+- [ ] Every flagged payment has a score and at least one reason code.
+- [ ] Time from payment to score is measured with the simulator in live mode.
+
+## Phase 4: AI summaries and gold
+
+- [ ] Only high-risk payments reach the language model, and the share is measured.
+- [ ] A failed or empty model answer never blocks an alert.
+- [ ] No name, phone or account number is sent to the model.
+- [ ] Summaries are checked against the alert's facts on a sample, with the error rate reported.
+- [ ] Gold totals reconcile with silver.
+
+## Phase 5: Lakebase and review app
+
+- [ ] An analyst can block, clear or escalate an alert, and each decision is stored once.
+- [ ] Two analysts acting on the same alert cannot overwrite each other unnoticed.
+- [ ] Decisions return to the lakehouse as labels.
+- [ ] The app handles no alerts, a sleeping database and a lost connection.
+
+## Phase 6: governance, delivery and monitoring
+
+- [ ] A user without access sees masked personal data in every table that holds it.
+- [ ] A change merged to `main` reaches dev, then prod, through CI only.
+- [ ] A failing test or validation blocks the deploy.
+- [ ] The dashboard shows cost, pipeline health and data quality, and its numbers match the tables.
+
+## Phase 7: Spark tuning
+
+- [ ] Each experiment changes one thing, runs at least three times and reports the median and spread.
+- [ ] Results are identical before and after each change.
+- [ ] Each speed-up is explained with evidence from the query plan or Spark UI.
+- [ ] Experiments that did not help are reported too.
+
+## Phase 8: presentation
+
+- [ ] A new reader can set the project up from the README alone.
+- [ ] Every number in the README and resume bullets links to its source.
+- [ ] The diagram matches the deployed system.

@@ -1,0 +1,148 @@
+# Runs only in the test target, whose catalog holds nothing but test data.
+targets:
+  test:
+    resources:
+      jobs:
+        edge_cases:
+          name: upi-sentinel-edge-cases-${bundle.target}
+          description: Loads broken, late, repeated and out-of-order data, and checks the tables
+          performance_target: STANDARD
+          max_concurrent_runs: 1
+          tags:
+            project: upi-sentinel
+          environments:
+            - environment_key: default
+              spec:
+                environment_version: "5"
+                dependencies:
+                  - ../dist/*.whl
+          tasks:
+            - task_key: simulate_first
+              environment_key: default
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: simulate
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --start=2026-12-01
+                  - --days=0.5
+            - task_key: write_first
+              depends_on:
+                - task_key: simulate_first
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", write_first]
+            - task_key: load_first
+              depends_on:
+                - task_key: write_first
+              pipeline_task:
+                pipeline_id: ${resources.pipelines.lakehouse.id}
+            - task_key: verify_first
+              depends_on:
+                - task_key: load_first
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", verify_first]
+            - task_key: write_second
+              depends_on:
+                - task_key: verify_first
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", write_second]
+            # Older than everything loaded so far
+            - task_key: simulate_older
+              depends_on:
+                - task_key: verify_first
+              environment_key: default
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: simulate
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --start=2026-11-01
+                  - --days=0.25
+            # Inside the first window, so every payment is a repeat
+            - task_key: simulate_overlap
+              depends_on:
+                - task_key: verify_first
+              environment_key: default
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: simulate
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --start=2026-12-01T03:00
+                  - --days=0.125
+            - task_key: load_second
+              depends_on:
+                - task_key: write_second
+                - task_key: simulate_older
+                - task_key: simulate_overlap
+              pipeline_task:
+                pipeline_id: ${resources.pipelines.lakehouse.id}
+            - task_key: verify_second
+              depends_on:
+                - task_key: load_second
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", verify_second]
+            - task_key: check_second
+              depends_on:
+                - task_key: load_second
+              environment_key: default
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: check_silver
+                parameters:
+                  - --catalog=${var.catalog}
+            - task_key: load_nothing_new
+              depends_on:
+                - task_key: verify_second
+                - task_key: check_second
+              pipeline_task:
+                pipeline_id: ${resources.pipelines.lakehouse.id}
+            - task_key: verify_unchanged
+              depends_on:
+                - task_key: load_nothing_new
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", verify_second]
+            - task_key: rebuild_everything
+              depends_on:
+                - task_key: verify_unchanged
+              pipeline_task:
+                pipeline_id: ${resources.pipelines.lakehouse.id}
+                full_refresh: true
+            - task_key: verify_rebuilt
+              depends_on:
+                - task_key: rebuild_everything
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", verify_rebuilt]
+            - task_key: check_rebuilt
+              depends_on:
+                - task_key: rebuild_everything
+              environment_key: default
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: check_silver
+                parameters:
+                  - --catalog=${var.catalog}

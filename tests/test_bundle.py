@@ -11,10 +11,10 @@ BUNDLE = yaml.safe_load((ROOT / "databricks.yml").read_text())
 STORAGE = yaml.safe_load((ROOT / "resources" / "storage.yml").read_text())["resources"]
 
 
-def test_dev_and_prod_use_different_catalogs():
+def test_every_target_uses_its_own_catalog():
     catalogs = {name: t["variables"]["catalog"] for name, t in BUNDLE["targets"].items()}
-    assert set(catalogs) == {"dev", "prod"}
-    assert catalogs["dev"] != catalogs["prod"]
+    assert set(catalogs) == {"dev", "test", "prod"}
+    assert len(set(catalogs.values())) == 3
 
 
 def test_no_workspace_url_is_committed():
