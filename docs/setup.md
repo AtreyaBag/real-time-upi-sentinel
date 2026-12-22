@@ -13,10 +13,11 @@ This opens a browser and stores the OAuth login outside the repository.
 
 ## 2. Create the catalogs
 
-The bundle creates schemas and volumes, but the two catalogs must exist first. In the SQL editor:
+The bundle creates schemas and volumes, but the catalogs must exist first. In the SQL editor:
 
 ```sql
 CREATE CATALOG IF NOT EXISTS upi_sentinel_dev;
+CREATE CATALOG IF NOT EXISTS upi_sentinel_test;
 CREATE CATALOG IF NOT EXISTS upi_sentinel_prod;
 ```
 

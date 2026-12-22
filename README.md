@@ -13,7 +13,7 @@ precision and recall can be measured.
 |---|---|---|
 | 0 | Repo, bundle, CI, Databricks Free Edition checks | Done |
 | 1 | Payment simulator with labelled fraud patterns | Done |
-| 2 | Bronze and silver tables, data-quality rules, SCD2 | Not started |
+| 2 | Bronze and silver tables, data-quality rules, SCD2 | Done |
 | 3 | Streaming features, rules, ML scoring with MLflow | Not started |
 | 4 | `ai_query` alert summaries and gold tables | Not started |
 | 5 | Lakebase and the analyst review app | Not started |
@@ -40,20 +40,20 @@ flowchart LR
 
 | Path | Contents |
 |---|---|
-| `databricks.yml` | Declarative Automation Bundle with `dev` and `prod` targets |
-| `resources/` | Schemas, volumes, and later jobs and pipelines |
+| `databricks.yml` | Declarative Automation Bundle with `dev`, `test` and `prod` targets |
+| `resources/` | Schemas, volumes, jobs and the pipeline |
 | `pipelines/` | Lakeflow declarative pipeline source |
 | `src/upi_sentinel/` | Python package with the unit-tested logic |
 | `probes/` | Small checks of what the workspace supports |
-| `tests/` | Tests that run without a workspace |
-| `docs/` | [Setup](docs/setup.md), [simulator](docs/simulator.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
+| `tests/` | Local tests, and edge cases that run on Databricks in `tests/databricks/` |
+| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
 
 ## Run the checks locally
 
 ```bash
 uv sync
 uv run ruff check .
-uv run pytest
+uv run pytest   # needs Java 17 or later
 ```
 
 To deploy to a workspace, follow [docs/setup.md](docs/setup.md).

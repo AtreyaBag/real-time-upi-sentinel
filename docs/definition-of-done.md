@@ -28,18 +28,20 @@ checked. Later phases may be sharpened before they start, never loosened to make
 
 ## Phase 2: bronze and silver
 
-- [ ] Every row that arrives is in bronze, including broken JSON and unknown fields.
-- [ ] Every bronze payment is in silver or in quarantine. None is lost.
-- [ ] Each quarantined row keeps what was received and every rule it failed.
-- [ ] Each payment appears once in silver, whether repeated in one file, across files or across runs.
-- [ ] Late payments, and history loaded after newer data, are kept.
-- [ ] A broken copy of a payment does not hide a good one.
-- [ ] Customer and merchant history has one current version, no gaps and no overlaps, even when
+- [x] Every row that arrives is in bronze, including broken JSON and unknown fields.
+- [x] Every bronze payment is in silver or in quarantine. None is lost.
+- [x] Each quarantined row keeps what was received and every rule it failed.
+- [x] Each payment appears once in silver, whether repeated in one file, across files or across runs.
+- [x] Late payments, and history loaded after newer data, are kept.
+- [x] A broken copy of a payment does not hide a good one.
+- [x] Customer and merchant history has one current version, no gaps and no overlaps, even when
       changes arrive out of order or a snapshot is repeated.
-- [ ] Each payment gets the profile valid at payment time, and joins never add or remove payments.
-- [ ] A new field in the source does not stop the pipeline.
-- [ ] A full rebuild gives the same payments.
-- [ ] Counts match the simulator's manifest exactly for 30 days in dev.
+- [x] Each payment gets the profile valid at payment time, and joins never add or remove payments.
+- [x] A new field in the source does not stop the pipeline.
+- [x] A full rebuild gives the same payments.
+- [x] Counts match the simulator's manifest exactly for 30 days in dev.
+
+Evidence: [Bronze and silver](lakehouse.md).
 
 ## Phase 3: features, rules and model
 
