@@ -11,7 +11,7 @@ precision and recall can be measured.
 
 | Phase | Scope | State |
 |---|---|---|
-| 0 | Repo, bundle, CI, Databricks Free Edition checks | In progress |
+| 0 | Repo, bundle, CI, Databricks Free Edition checks | Done |
 | 1 | Payment simulator with labelled fraud patterns | Not started |
 | 2 | Bronze and silver tables, data-quality rules, SCD2 | Not started |
 | 3 | Streaming features, rules, ML scoring with MLflow | Not started |

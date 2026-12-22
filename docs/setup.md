@@ -27,7 +27,13 @@ databricks bundle validate --strict -t dev -p upi-sentinel
 databricks bundle deploy -t dev -p upi-sentinel
 ```
 
-## 4. Let CI validate the bundle (optional)
+## 4. Check that `ai_query` works
+
+```bash
+databricks experimental aitools tools query --file probes/ai_query.sql -p upi-sentinel
+```
+
+## 5. Let CI validate the bundle (optional)
 
 Validation logs in to the workspace, so the CI job is skipped until these are set on the GitHub
 repository:
