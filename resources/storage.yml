@@ -1,0 +1,22 @@
+resources:
+  schemas:
+    bronze:
+      catalog_name: ${var.catalog}
+      name: bronze
+      comment: Raw payment events and profile changes, as they arrived
+    silver:
+      catalog_name: ${var.catalog}
+      name: silver
+      comment: Validated, deduplicated and enriched payments, plus SCD2 profiles
+    gold:
+      catalog_name: ${var.catalog}
+      name: gold
+      comment: Alerts, fraud KPIs, merchant risk and customer 360
+
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.bronze.name}
+      name: landing
+      volume_type: MANAGED
+      comment: Files written by the payment simulator, read by Auto Loader

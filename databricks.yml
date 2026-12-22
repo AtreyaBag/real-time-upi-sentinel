@@ -1,0 +1,30 @@
+bundle:
+  name: upi-sentinel
+
+include:
+  - resources/*.yml
+
+variables:
+  catalog:
+    description: Unity Catalog catalog that holds every UPI Sentinel object for the target
+
+# Each target takes its workspace from the CLI profile (-p) or DATABRICKS_HOST, so no
+# workspace URL is committed. Free Edition gives one workspace, so dev and prod are
+# separated by catalog.
+targets:
+  dev:
+    default: true
+    # Not `mode: development`: it prefixes schema names with the user name, and the catalog
+    # already isolates dev. These presets keep its other two effects.
+    presets:
+      trigger_pause_status: PAUSED
+      pipelines_development: true
+    variables:
+      catalog: upi_sentinel_dev
+
+  prod:
+    mode: production
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    variables:
+      catalog: upi_sentinel_prod
