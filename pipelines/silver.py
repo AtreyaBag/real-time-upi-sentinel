@@ -66,10 +66,7 @@ for feed in (CUSTOMERS, MERCHANTS):
     cluster_by=["event_ts"],
 )
 def payments():
-    checked = (
-        # If this table is ever rebuilt, replay rows in arrival order so none looks late
-        spark.readStream.option("withEventTimeOrder", "true").table(f"{PAYMENTS.name}_checked")
-    )
+    checked = spark.readStream.table(f"{PAYMENTS.name}_checked")
     return transforms.drop_repeats(transforms.valid(checked, PAYMENTS))
 
 

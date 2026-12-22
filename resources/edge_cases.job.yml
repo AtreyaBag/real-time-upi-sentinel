@@ -121,7 +121,7 @@ targets:
               disable_auto_optimization: true
               spark_python_task:
                 python_file: ../tests/databricks/edge_cases.py
-                parameters: ["${var.catalog}", "{{job.run_id}}", verify_second]
+                parameters: ["${var.catalog}", "{{job.run_id}}", verify_unchanged]
             - task_key: rebuild_everything
               depends_on:
                 - task_key: verify_unchanged

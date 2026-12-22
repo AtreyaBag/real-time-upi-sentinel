@@ -213,9 +213,10 @@ def test_repeats_are_dropped_within_and_across_batches(spark, tmp_path):
     batches = [
         (ARRIVED, [PAYMENT, PAYMENT, PAYMENT | {"txn_id": "t2"}]),
         (ARRIVED + timedelta(hours=1), [PAYMENT, PAYMENT | {"txn_id": "t3"}]),
-        (ARRIVED + timedelta(days=6), [PAYMENT]),
+        (ARRIVED + timedelta(days=60), [PAYMENT | {"txn_id": "t4"}]),
+        (ARRIVED + timedelta(days=400), [PAYMENT, PAYMENT | {"txn_id": "t4"}]),
     ]
-    assert stream_through_dedup(spark, tmp_path, batches) == ["t1", "t2", "t3"]
+    assert stream_through_dedup(spark, tmp_path, batches) == ["t1", "t2", "t3", "t4"]
 
 
 def test_late_payments_and_old_history_are_kept(spark, tmp_path):

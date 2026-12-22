@@ -6,7 +6,6 @@ from pyspark.sql import functions as F
 from .feeds import Feed
 
 ARRIVAL = ["_ingested_at", "_source_file"]
-DUPLICATE_WINDOW = "7 days"
 
 
 def check(bronze: DataFrame, feed: Feed) -> DataFrame:
@@ -37,14 +36,11 @@ def quarantined(checked: DataFrame, feed: Feed) -> DataFrame:
 
 
 def drop_repeats(payments: DataFrame) -> DataFrame:
-    """Keep the first arrival of each payment.
+    """Keep the first arrival of each payment, however late a repeat comes.
 
-    The watermark follows arrival time, not event time. An event-time watermark would silently
-    drop late payments, and whole older periods when history is loaded after newer data.
+    There is deliberately no watermark, so the stream remembers every txn_id. See ADR 2.
     """
-    return payments.withWatermark("_ingested_at", DUPLICATE_WINDOW).dropDuplicatesWithinWatermark(
-        ["txn_id"]
-    )
+    return payments.dropDuplicates(["txn_id"])
 
 
 def _as_of(profiles: DataFrame, vpa: str, columns: dict[str, str]) -> tuple[DataFrame, F.Column]:

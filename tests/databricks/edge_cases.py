@@ -209,12 +209,66 @@ def verify_second():
     expect("a new field becomes a bronze column", value, "x")
 
 
+SILVER = [
+    "payments",
+    "payments_enriched",
+    "payments_quarantine",
+    "customers",
+    "customers_quarantine",
+    "merchants",
+    "merchants_quarantine",
+]
+MEMORY = Path(layout.landing_path) / "edge_case_fingerprints" / f"{run_id}.json"
+
+
+def fingerprints():
+    """Row count and content hash of each whole silver table, including simulated payments.
+
+    Arrival columns are left out because a rebuild loads every file again. So is this run's "july"
+    payment, the only one a rebuild is meant to change.
+    """
+    result = {}
+    for name in SILVER:
+        table = layout.table("silver", name)
+        arrival = [c for c in ("_ingested_at", "_source_file") if c in spark.table(table).columns]
+        columns = f"* EXCEPT ({', '.join(arrival)})" if arrival else "*"
+        where = f"WHERE txn_id <> '{run_id}-july'" if name == "payments_enriched" else ""
+        [(count, content)] = rows(f"""
+            SELECT count(*), sum(cast(xxhash64(to_json(struct({columns}))) AS DECIMAL(38,0)))
+            FROM {table} {where}""")
+        result[name] = [count, str(content)]
+    return result
+
+
+def remember():
+    verify_second()
+    MEMORY.parent.mkdir(parents=True, exist_ok=True)
+    MEMORY.write_text(json.dumps(fingerprints()))
+
+
+def compare():
+    now = fingerprints()
+    for name, before in json.loads(MEMORY.read_text()).items():
+        expect(f"{name} is unchanged", now[name], before)
+
+
+def verify_unchanged():
+    verify_second()
+    compare()
+
+
+def verify_rebuilt():
+    verify(REBUILT, FULL_HISTORY)
+    compare()
+
+
 stages = {
     "write_first": write_first,
     "verify_first": lambda: verify(FIRST, START_ONLY),
     "write_second": write_second,
-    "verify_second": verify_second,
-    "verify_rebuilt": lambda: verify(REBUILT, FULL_HISTORY),
+    "verify_second": remember,
+    "verify_unchanged": verify_unchanged,
+    "verify_rebuilt": verify_rebuilt,
 }
 stages[stage]()
 if failures:
