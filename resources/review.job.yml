@@ -1,0 +1,29 @@
+resources:
+  jobs:
+    review_summaries:
+      name: upi-sentinel-review-summaries-${bundle.target}
+      description: Judges a sample of AI summaries against the facts with a second model
+      performance_target: STANDARD
+      max_concurrent_runs: 1
+      tags:
+        project: upi-sentinel
+      parameters:
+        - name: sample
+          default: "200"
+      tasks:
+        - task_key: review
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: review_summaries
+            parameters:
+              - --catalog=${var.catalog}
+              - --sample={{job.parameters.sample}}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl

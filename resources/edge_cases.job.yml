@@ -112,6 +112,7 @@ targets:
                 - task_key: verify_second
                 - task_key: check_second
                 - task_key: check_fraud_second
+                - task_key: check_gold_second
               pipeline_task:
                 pipeline_id: ${resources.pipelines.lakehouse.id}
             - task_key: verify_unchanged
@@ -171,3 +172,55 @@ targets:
                 parameters:
                   - --catalog=${var.catalog}
                   - --compare-batch
+            - task_key: verify_ai_outage
+              depends_on:
+                - task_key: load_second
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", verify_ai_outage]
+            - task_key: summarise
+              depends_on:
+                - task_key: verify_ai_outage
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: summarise_alerts
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --limit=20
+            - task_key: verify_alerts
+              depends_on:
+                - task_key: summarise
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/edge_cases.py
+                parameters: ["${var.catalog}", "{{job.run_id}}", verify_alerts]
+            - task_key: check_gold_second
+              depends_on:
+                - task_key: verify_alerts
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: check_gold
+                parameters:
+                  - --catalog=${var.catalog}
+            - task_key: check_gold_rebuilt
+              depends_on:
+                - task_key: rebuild_everything
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: check_gold
+                parameters:
+                  - --catalog=${var.catalog}

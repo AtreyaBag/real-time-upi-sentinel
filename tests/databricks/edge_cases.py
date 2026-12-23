@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pyspark.sql import SparkSession
 
+from upi_sentinel import summaries
 from upi_sentinel.config import Layout
 
 catalog, run_id, stage = sys.argv[1:]
@@ -272,6 +273,40 @@ def verify_fraud(features, rules):
     expect("rules that fired", dict(found), rules)
 
 
+def verify_ai_outage():
+    """The model is gone, so nothing can be summarised. Every alert must still be readable."""
+    summaries.prepare(spark, layout)
+    result = summaries.summarise(spark, layout, 5, "system.ai.no-such-model")
+    expect("every call fails without an exception", set(result), {"FAILED"})
+    found = rows(f"""SELECT count(DISTINCT a.txn_id) - count(DISTINCT d.txn_id),
+                            count_if(coalesce(length(d.description), 0) = 0)
+                     FROM {layout.table("gold", "alerts")} a
+                     LEFT JOIN {layout.table("gold", "alert_details")} d ON a.txn_id = d.txn_id""")
+    expect("every alert can still be read", found, [(0, 0)])
+
+
+def verify_alerts():
+    """This run's planted fraud: the right alerts, with the right facts. The model may miss some."""
+    found = dict(
+        rows(f"""SELECT substr(txn_id, {len(run_id) + 3}), explanation
+                 FROM {layout.table("gold", "alert_details")}
+                 WHERE txn_id LIKE 'F{run_id}-%'""")
+    )
+    print(f"INFO  alerts among this run's planted payments: {sorted(found)}")
+    facts = {
+        "burst6": "already made 6 payments in the previous 5 minutes",
+        "away": "1,183 km from the payer's previous location, recorded 30 minutes earlier",
+        "stolen": "had not used this device in the previous 30 days",
+        "out": "received Rs 8,100 from 9 different payers in the previous 6 hours",
+    }
+    for name in facts.keys() & found.keys():
+        expect(f"facts of {name}", facts[name] in found[name], True)
+    expect("at least one planted payment is an alert", bool(facts.keys() & found.keys()), True)
+    [(answered,)] = rows(f"""SELECT count(*) FROM {layout.table("gold", "alert_summaries")}
+                             WHERE model <> 'system.ai.no-such-model' AND status <> 'FAILED'""")
+    expect("the model answers again after the outage", answered > 0, True)
+
+
 START_ONLY = [
     (1, "Pune", "2026-01-01", "2026-09-01"),
     (3, "Kochi", "2026-09-01", "None"),
@@ -305,8 +340,9 @@ SILVER = [
     "merchants",
     "merchants_quarantine",
 ]
-# A rebuild may change these, because it sees late payments and profiles in their place
+# A rebuild may change the tables below, because it sees late payments and profiles in their place
 FRAUD = ["payment_features", "payment_scores"]
+GOLD = ["alerts", "daily_totals", "daily_reasons", "merchant_risk", "customer_360"]
 MEMORY = Path(layout.landing_path) / "edge_case_fingerprints" / f"{run_id}.json"
 
 
@@ -317,8 +353,8 @@ def fingerprints():
     payment, the only one a rebuild is meant to change.
     """
     result = {}
-    for name in SILVER + FRAUD:
-        table = layout.table("silver", name)
+    for name in SILVER + FRAUD + GOLD:
+        table = layout.table("gold" if name in GOLD else "silver", name)
         arrival = [
             c
             for c in ("_ingested_at", "_source_file", "scored_at")
@@ -347,7 +383,7 @@ def compare(names):
 
 def verify_unchanged():
     verify_second()
-    compare(SILVER + FRAUD)
+    compare(SILVER + FRAUD + GOLD)
 
 
 def verify_rebuilt():
@@ -361,6 +397,8 @@ stages = {
     "verify_first": verify_first,
     "write_second": write_second,
     "verify_second": remember,
+    "verify_ai_outage": verify_ai_outage,
+    "verify_alerts": verify_alerts,
     "verify_unchanged": verify_unchanged,
     "verify_rebuilt": verify_rebuilt,
 }

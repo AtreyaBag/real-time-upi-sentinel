@@ -11,6 +11,9 @@ dependencies = []
 simulate = "upi_sentinel.simulator.cli:main"
 check_silver = "upi_sentinel.checks:main"
 check_fraud = "upi_sentinel.fraud_checks:main"
+check_gold = "upi_sentinel.gold_checks:main"
+summarise_alerts = "upi_sentinel.summaries:main"
+review_summaries = "upi_sentinel.review:main"
 train_model = "upi_sentinel.training:main"
 measure_latency = "upi_sentinel.latency:main"
 

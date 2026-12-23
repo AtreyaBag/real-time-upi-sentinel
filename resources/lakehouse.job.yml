@@ -2,11 +2,15 @@ resources:
   jobs:
     refresh_lakehouse:
       name: upi-sentinel-refresh-lakehouse-${bundle.target}
-      description: Loads new files into bronze and silver, scores payments, and checks the result
+      description: Loads new files into bronze and silver, scores payments, summarises alerts, and checks it all
       performance_target: STANDARD
       max_concurrent_runs: 1
       tags:
         project: upi-sentinel
+      parameters:
+        # The most alerts to send to the language model in one run, which caps the cost
+        - name: summaries
+          default: "200"
       tasks:
         - task_key: refresh
           pipeline_task:
@@ -31,6 +35,31 @@ resources:
           python_wheel_task:
             package_name: upi_sentinel
             entry_point: check_fraud
+            parameters:
+              - --catalog=${var.catalog}
+        # An AI failure stops nothing: alerts are already in gold, and the checks below still run
+        - task_key: summarise
+          depends_on:
+            - task_key: refresh
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: summarise_alerts
+            parameters:
+              - --catalog=${var.catalog}
+              - --limit={{job.parameters.summaries}}
+        - task_key: check_gold
+          depends_on:
+            - task_key: summarise
+          run_if: ALL_DONE
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: check_gold
             parameters:
               - --catalog=${var.catalog}
       environments:
