@@ -18,7 +18,7 @@ from .config import Layout
 
 MODEL = "system.ai.meta-llama-3-3-70b-instruct"
 # Raise it when the prompt or the checks change. Older summaries are then written again
-PROMPT_VERSION = 4
+PROMPT_VERSION = 5
 MAX_REJECTED = 2  # Answers that failed a check. The second attempt is told why
 MAX_FAILED = 10  # Calls that failed, for example while the service was down
 MAX_LENGTH = 500
@@ -91,7 +91,8 @@ TOPICS = {
     "request": r"\b(request\w*|collect\w*)\b",
     "money received": r"\b(received|incoming)\b",
     "an unpaid payee": r"\b((not|n't) (\w+ )?paid|(new|unknown|unfamiliar) (payee|recipient))\b",
-    "earlier history": r"\b(30 days|usual\w*|largest|previous\w*|earlier|typical\w*)\b",
+    "earlier history": r"\b(30 days|usual\w*|largest|earlier|typical\w*)\b"
+    r"|\bprevious(?! \d+ minutes)",
 }
 # "Not in the previous 30 days" is what the facts can say. "Never" and "not before" are not
 ALWAYS = re.compile(
@@ -102,7 +103,9 @@ NEW_DEVICE = re.compile(
     r"\b(new|unfamiliar|unknown)\b[^.]{0,20}\bdevice|\bdevice\b[^.]{0,20}\b(new|unfamiliar|unknown)\b",
     re.IGNORECASE,
 )
-INCLUDING = re.compile(r"\bincluding\b[^.]*\b(this|payer|rs)\b", re.IGNORECASE)
+# Wrong only next to a count. "Many people paid the payee, including this payer" is true
+INCLUDING = re.compile(r"\d payments?\b[^.]*\bincluding\b[^.]*\b(this|payer|rs)\b", re.IGNORECASE)
+HABIT = re.compile(r"\bnot (typically|usually|normally|commonly|regularly) used?\b", re.IGNORECASE)
 VERDICT = re.compile(
     r"\b(confirmed|fraudulent|is (a )?(fraud|scam)|(scamm|fraudst)ers?|criminals?|stolen|hacked)\b",
     re.IGNORECASE,
@@ -205,8 +208,10 @@ def problems(answer: str | None, facts: list[str]) -> list[str]:
     ]
     if ALWAYS.search(summary) or (ABSENT.search(summary) and "30 days" not in summary):
         found.append("it says never, but the facts cover only the previous 30 days")
-    if NEW_DEVICE.search(summary) and "not used this device" in source:
-        found.append("it calls the device new, but the facts cover only the previous 30 days")
+    if "not used this device" in source and (NEW_DEVICE.search(summary) or HABIT.search(summary)):
+        found.append(
+            "it calls the device new or unusual, but the facts cover only the previous 30 days"
+        )
     if INCLUDING.search(summary) and "Before this payment" in source and "within" not in source:
         found.append("it counts this payment among the earlier ones")
     if VERDICT.search(summary):

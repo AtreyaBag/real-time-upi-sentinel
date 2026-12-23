@@ -221,6 +221,13 @@ ONLY_30_DAYS = "it says never, but the facts cover only the previous 30 days"
             "unclear",
             ["nothing in the facts is about an unpaid payee", ONLY_30_DAYS],
         ),
+        (
+            [BURST],
+            "The 12th payment within 5 minutes differs from previous ones",
+            "rapid_burst",
+            ["nothing in the facts is about earlier history"],
+        ),
+        ([BURST], "It is the 12th within the previous 5 minutes", "unclear", []),
         ([NOT_PAID], "The payer had not paid this merchant before", "unclear", [ONLY_30_DAYS]),
         ([NOT_PAID], "The payer hadn't paid this merchant", "unclear", [ONLY_30_DAYS]),
         ([NOT_PAID], "They never paid it in the last 30 days", "unclear", [ONLY_30_DAYS]),
@@ -260,7 +267,7 @@ CROWD = (
     "Before this payment, the payee had received 18 payments from 18 different payers in the "
     "previous hour"
 )
-CALLED_NEW = "it calls the device new, but the facts cover only the previous 30 days"
+CALLED_NEW = "it calls the device new or unusual, but the facts cover only the previous 30 days"
 NO_DISTANCE = (
     "impossible_travel is suggested without mentioning the distance in km and how long ago the "
     "previous location was recorded"
@@ -321,7 +328,19 @@ COUNTED_IN = "it counts this payment among the earlier ones"
             "mule_account",
             [COUNTED_IN],
         ),
-        ([CROWD], "Many people paid the payee, including the payer", "mule_account", [COUNTED_IN]),
+        ([CROWD], "Many people paid the payee, including the payer", "mule_account", []),
+        (
+            [CROWD],
+            "The payee got 18 payments from many payers, including this Rs 500",
+            "mule_account",
+            [COUNTED_IN],
+        ),
+        (
+            [UNUSED],
+            "It is their largest in the previous 30 days, and the device is not typically used",
+            "device_swap",
+            [CALLED_NEW],
+        ),
         (
             [CROWD, BURST],
             "It is one of 12 payments within 5 minutes, including this one",
