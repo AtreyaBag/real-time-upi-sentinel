@@ -303,7 +303,8 @@ def verify_alerts():
     found = {name: text for name, text in built}
     facts = {
         "burst6": "This was the payer's 7th payment within 5 minutes",
-        "away": "1,183 km from the payer's previous location, recorded 30 minutes earlier",
+        "away": "1,183 km from the payer's previous location, recorded 30 minutes earlier, too far "
+        "to travel in that time",
         "stolen": "had not used this device in the previous 30 days",
         "out": "received Rs 8,100 from 9 different payers in the previous 6 hours",
     }

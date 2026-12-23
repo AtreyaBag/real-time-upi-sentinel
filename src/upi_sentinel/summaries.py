@@ -17,7 +17,8 @@ from pyspark.sql import functions as F
 from .config import Layout
 
 MODEL = "system.ai.meta-llama-3-3-70b-instruct"
-PROMPT_VERSION = 3  # Raise it when the prompt or the checks change. Older summaries are then redone
+# Raise it when the prompt or the checks change. Older summaries are then written again
+PROMPT_VERSION = 4
 MAX_REJECTED = 2  # Answers that failed a check. The second attempt is told why
 MAX_FAILED = 10  # Calls that failed, for example while the service was down
 MAX_LENGTH = 500
@@ -25,7 +26,7 @@ MAX_LENGTH = 500
 PATTERNS = {
     "rapid_burst": "many payments from one account within minutes",
     "mule_account": "many people pay one account, which passes the money on",
-    "device_swap": "a large payment from a device new to the payer",
+    "device_swap": "a large payment from a device the payer had not used, or just began to use",
     "collect_scam": "a new merchant requests money and the payer approves",
     "impossible_travel": "payments too far apart for the time between them",
     "unclear": "none of the others fits",
@@ -37,7 +38,11 @@ EVIDENCE = {
     "mule_account": (r"received .* different payers", r"\b(payers|people)\b", "the many payers"),
     "device_swap": (r"this device", r"\bdevice\b", "the device"),
     "collect_scam": (r"requested the money", r"\brequest", "that the merchant requested the money"),
-    "impossible_travel": (r" km from", r"\d km\b", "the distance in km"),
+    "impossible_travel": (
+        r"too far to travel",
+        r"(?=.*\d km\b)(?=.*(\d (minute|hour)|days? earlier|less than a minute))",
+        "the distance in km and how long ago the previous location was recorded",
+    ),
 }
 
 INSTRUCTIONS = """You write short alerts for a payment fraud analyst in India.
@@ -45,7 +50,8 @@ Use only the facts below. Do not add a number, a detail or an assumption that is
 Do not say that the payment is fraud. Say what happened and why it is unusual, using
 the figures from the most important facts.
 Copy amounts and times exactly as written. If a fact covers a period, such as the previous 30 days,
-name the period, and never turn it into "never" or "not before". Give no period for other facts.
+name the period, and never turn it into "never", "not before" or "new". Give no period for other
+facts. Payments received before this payment do not include this payment.
 Answer with:
 - summary: two short sentences in plain English, including the amount
 - likely_pattern: the best match of these, and no other:"""
@@ -88,8 +94,15 @@ TOPICS = {
     "earlier history": r"\b(30 days|usual\w*|largest|previous\w*|earlier|typical\w*)\b",
 }
 # "Not in the previous 30 days" is what the facts can say. "Never" and "not before" are not
-ALWAYS = re.compile(r"\bnever\b|\bfirst[- ]time\b|(\bnot|n't)\b[^.]*\bbefore\b", re.IGNORECASE)
+ALWAYS = re.compile(
+    r"\bnever\b|\bfirst[- ]time\b|(\bnot|n't)\b[^.]*\bbefore\b(?! this)", re.IGNORECASE
+)
 ABSENT = re.compile(r"(\bnot|n't) (\w+ )?(paid|used)\b", re.IGNORECASE)
+NEW_DEVICE = re.compile(
+    r"\b(new|unfamiliar|unknown)\b[^.]{0,20}\bdevice|\bdevice\b[^.]{0,20}\b(new|unfamiliar|unknown)\b",
+    re.IGNORECASE,
+)
+INCLUDING = re.compile(r"\bincluding\b[^.]*\b(this|payer|rs)\b", re.IGNORECASE)
 VERDICT = re.compile(
     r"\b(confirmed|fraudulent|is (a )?(fraud|scam)|(scamm|fraudst)ers?|criminals?|stolen|hacked)\b",
     re.IGNORECASE,
@@ -192,6 +205,10 @@ def problems(answer: str | None, facts: list[str]) -> list[str]:
     ]
     if ALWAYS.search(summary) or (ABSENT.search(summary) and "30 days" not in summary):
         found.append("it says never, but the facts cover only the previous 30 days")
+    if NEW_DEVICE.search(summary) and "not used this device" in source:
+        found.append("it calls the device new, but the facts cover only the previous 30 days")
+    if INCLUDING.search(summary) and "Before this payment" in source and "within" not in source:
+        found.append("it counts this payment among the earlier ones")
     if VERDICT.search(summary):
         found.append("it states a verdict")
     if PERSONAL.search(summary):

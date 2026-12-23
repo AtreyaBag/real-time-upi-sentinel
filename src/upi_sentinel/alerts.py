@@ -9,6 +9,7 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
 HIGH_RISK = 0.9
+FLIGHT_KMH = 900  # As in the IMPOSSIBLE_TRAVEL rule
 
 # Merchant categories come from a feed, so an unknown one is not repeated word for word
 CATEGORIES = {
@@ -58,7 +59,9 @@ def _burst(p: dict) -> str:
 def _payee_receiving(p: dict) -> str:
     payments = _count(p["payee_received_60m"], "payment")
     payers = _payers(p["payee_payers_60m"])
-    return f"The payee had received {payments} from {payers} in the previous hour"
+    return (
+        f"Before this payment, the payee had received {payments} from {payers} in the previous hour"
+    )
 
 
 def _money_in(p: dict) -> str:
@@ -77,9 +80,10 @@ def _device(p: dict) -> str:
 def _place(p: dict) -> str:
     if (p["km_from_last"] or 0) > 100:
         earlier = _duration(p["km_from_last"] / p["speed_kmh"] * 60)
+        impossible = ", too far to travel in that time" * (p["speed_kmh"] > FLIGHT_KMH)
         return (
             f"The payment was made {p['km_from_last']:,.0f} km from the payer's previous location, "
-            f"recorded {earlier} earlier"
+            f"recorded {earlier} earlier{impossible}"
         )
     return "The payment was made outside the payer's home city"
 

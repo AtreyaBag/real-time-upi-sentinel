@@ -94,7 +94,8 @@ def test_the_first_fact_says_what_was_paid(changes, opening):
         (
             "IMPOSSIBLE_TRAVEL",
             {"km_from_last": 1183.4, "speed_kmh": 2366.8},
-            "1,183 km from the payer's previous location, recorded 30 minutes earlier",
+            "1,183 km from the payer's previous location, recorded 30 minutes earlier, too far to "
+            "travel in that time",
         ),
         ("UNUSUAL_PLACE", {"km_from_last": 100.0, "speed_kmh": 1.0}, "outside the payer's home"),
         ("LARGE_AMOUNT", {"amount_vs_max": 6.3}, "6.3 times the payer's largest payment"),
@@ -111,6 +112,14 @@ def test_the_first_fact_says_what_was_paid(changes, opening):
 )
 def test_facts_for_reasons(reason, changes, expected):
     assert expected in facts(reason, **changes)[0]
+
+
+def test_too_far_starts_above_the_speed_of_a_flight():
+    assert f"speed_kmh > {alerts.FLIGHT_KMH} " in RULES["IMPOSSIBLE_TRAVEL"]
+    [at_limit] = facts("UNUSUAL_PLACE", km_from_last=1800.0, speed_kmh=900.0)
+    [above] = facts("UNUSUAL_PLACE", km_from_last=1800.0, speed_kmh=900.1)
+    assert at_limit.endswith("recorded 2 hours earlier")
+    assert above.endswith("too far to travel in that time")
 
 
 def test_ordinals():
@@ -223,7 +232,10 @@ ONLY_30_DAYS = "it says never, but the facts cover only the previous 30 days"
             ["nothing in the facts points to impossible_travel"],
         ),
         (
-            ["The payee had received 9 payments from one payer in the previous hour"],
+            [
+                "Before this payment, the payee had received 9 payments from one payer in the "
+                "previous hour"
+            ],
             "The payee received 9 payments in an hour",
             "mule_account",
             ["nothing in the facts points to mule_account"],
@@ -238,7 +250,22 @@ def test_claims_go_no_further_than_the_facts(facts, claim, pattern, expected):
 DEVICE = "The payer first used this device 7 minutes earlier"
 AWAY = "The payment was made outside the payer's home city"
 SHOP = "The merchant requested the money and the payer approved it"
-FAR = "The payment was made 1,183 km from the payer's previous location, recorded 2 hours earlier"
+FAR = (
+    "The payment was made 1,183 km from the payer's previous location, recorded 20 minutes earlier"
+)
+FAR += ", too far to travel in that time"
+SLOW = "The payment was made 659 km from the payer's previous location, recorded 2 hours earlier"
+UNUSED = "The payer had not used this device in the previous 30 days"
+CROWD = (
+    "Before this payment, the payee had received 18 payments from 18 different payers in the "
+    "previous hour"
+)
+CALLED_NEW = "it calls the device new, but the facts cover only the previous 30 days"
+NO_DISTANCE = (
+    "impossible_travel is suggested without mentioning the distance in km and how long ago the "
+    "previous location was recorded"
+)
+COUNTED_IN = "it counts this payment among the earlier ones"
 
 
 @pytest.mark.parametrize(
@@ -252,7 +279,12 @@ FAR = "The payment was made 1,183 km from the payer's previous location, recorde
             "device_swap",
             ["previous 7 minute is not in the facts"],
         ),
-        ([FAR], "It was 1,183 km away 2 days earlier", "unclear", ["2 day is not in the facts"]),
+        (
+            [FAR],
+            "It was 1,183 km away 20 hours earlier",
+            "unclear",
+            ["20 hour is not in the facts"],
+        ),
         ([BURST], "It is the 12th payment within a 5-minute period", "rapid_burst", []),
         ([BURST], "They made 12 payments in the last 5 minutes", "rapid_burst", []),
         # The fact that the pattern rests on is left out
@@ -267,8 +299,36 @@ FAR = "The payment was made 1,183 km from the payer's previous location, recorde
             [FAR],
             "The location is unusual",
             "impossible_travel",
-            ["impossible_travel is suggested without mentioning the distance in km"],
+            [NO_DISTANCE],
         ),
+        ([FAR], "It was made 1,183 km away", "impossible_travel", [NO_DISTANCE]),
+        ([FAR], "It was 1,183 km away 20 minutes earlier", "impossible_travel", []),
+        (
+            [SLOW],
+            "It was 659 km away 2 hours earlier",
+            "impossible_travel",
+            ["nothing in the facts points to impossible_travel"],
+        ),
+        # Loose wordings from the second trial
+        ([UNUSED], "It came from an unfamiliar device", "device_swap", [CALLED_NEW]),
+        ([UNUSED], "The device is new to them", "device_swap", [CALLED_NEW]),
+        ([UNUSED], "The device was not used in the previous 30 days", "device_swap", []),
+        ([DEVICE], "It came from a new device", "device_swap", []),
+        (
+            [CROWD],
+            "The payee received 18 payments from 18 different payers in the previous hour, "
+            "including this one",
+            "mule_account",
+            [COUNTED_IN],
+        ),
+        ([CROWD], "Many people paid the payee, including the payer", "mule_account", [COUNTED_IN]),
+        (
+            [CROWD, BURST],
+            "It is one of 12 payments within 5 minutes, including this one",
+            "rapid_burst",
+            [],
+        ),
+        ([CROWD], "The payee received money from 18 different payers", "mule_account", []),
     ],
 )
 def test_figures_and_patterns_are_used_as_in_the_facts(facts, claim, pattern, expected):
@@ -290,7 +350,7 @@ def test_only_patterns_with_a_fact_behind_them_are_offered():
 
 def test_every_pattern_can_be_reached_from_some_fact():
     p = CALM | {"sent_5m": 2, "payee_payers_60m": 2, "device_age_minutes": 5.0}
-    p |= {"km_from_last": 900.0, "speed_kmh": 900.0, "merchant_age_days": 2.0}
+    p |= {"km_from_last": 900.0, "speed_kmh": 901.0, "merchant_age_days": 2.0}
     p |= {"reason_codes": [r for r in alerts.FACT_FOR if r != "LARGE_AMOUNT"]}
     assert summaries.possible_patterns(alerts.facts(p)) == list(summaries.PATTERNS)
     assert set(summaries.EVIDENCE) == set(summaries.PATTERNS) - {"unclear"}
