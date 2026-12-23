@@ -1,13 +1,14 @@
 """Measure the time from payment to score, for payments made since a moment.
 
-"Visible" is when the file with the score was written, so it includes the time to save the result.
+"Visible" is when the micro-batch with the score was committed, so it includes saving the result.
+File times would be wrong here: compaction rewrites files, and gives them its own time.
 Payments that the simulator delivers late on purpose are reported apart from the others.
 """
 
 import argparse
 import time
 
-from pyspark.sql import SparkSession
+from pyspark.sql import DataFrame, SparkSession
 
 from .config import Layout
 
@@ -15,7 +16,17 @@ LATE_SECONDS = 60
 MAX_WAIT_SECONDS = 600
 
 
-def measure(spark: SparkSession, scores: str, payments: str, landing: str, since: str) -> list:
+def commits(spark: SparkSession, table: str) -> DataFrame:
+    """When each micro-batch of a streaming table was committed. Compaction is left out."""
+    history = spark.sql(f"DESCRIBE HISTORY {table}")
+    return history.where("operation = 'STREAMING UPDATE'").select("timestamp")
+
+
+def measure(
+    spark: SparkSession, scores: str, committed: DataFrame, payments: str, landing: str, since: str
+) -> list:
+    """Percentiles for each step. A batch is visible at the first commit after it was scored."""
+    committed.createOrReplaceTempView("score_commits")
     (
         spark.read.format("binaryFile")
         .load(f"{landing}/payments/")
@@ -24,10 +35,16 @@ def measure(spark: SparkSession, scores: str, payments: str, landing: str, since
     )
     percentiles = "array(0.5, 0.95, 0.99)"
     return spark.sql(f"""
-        WITH steps AS (
+        WITH batches AS (
+          SELECT scored_at, min(timestamp) AS visible
+          FROM (SELECT DISTINCT scored_at FROM {scores} WHERE event_ts >= '{since}')
+          JOIN score_commits ON timestamp >= scored_at
+          GROUP BY scored_at),
+        steps AS (
           SELECT s.event_ts, f.modificationTime AS landed, s._ingested_at AS ingested,
-                 s.scored_at, s._metadata.file_modification_time AS visible
+                 b.visible
           FROM {scores} s
+          LEFT JOIN batches b ON b.scored_at = s.scored_at
           JOIN {payments} p ON p.txn_id = s.txn_id
           JOIN landed_files f
             ON regexp_extract(f.path, '[^/]+$', 0) = regexp_extract(p._source_file, '[^/]+$', 0)
@@ -76,7 +93,9 @@ def main(argv: list[str] | None = None) -> None:
     spark.conf.set("spark.sql.session.timeZone", "UTC")
     scores, payments = (layout.table("silver", n) for n in ("payment_scores", "payments"))
     wait_until_scored(lambda: unscored(spark, scores, payments, args.since))
-    found = measure(spark, scores, payments, layout.landing_path, args.since)
+    found = measure(
+        spark, scores, commits(spark, scores), payments, layout.landing_path, args.since
+    )
     if not found:
         raise SystemExit(f"No payments were made since {args.since}")
     print("Seconds at the 50th, 95th and 99th percentile")

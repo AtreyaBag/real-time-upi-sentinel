@@ -15,7 +15,10 @@ def test_steps_add_up_and_late_deliveries_are_apart(spark, tmp_path):
     scores, payments = f"parquet.`{tmp_path}/scores`", f"parquet.`{tmp_path}/silver`"
     (
         spark.createDataFrame(
-            [(t, at, landed + timedelta(seconds=1), landed) for t, at in rows],
+            [
+                (t, at, landed + timedelta(seconds=1), landed + timedelta(seconds=2))
+                for t, at in rows
+            ],
             "txn_id STRING, event_ts TIMESTAMP, _ingested_at TIMESTAMP, scored_at TIMESTAMP",
         )
         .coalesce(1)
@@ -28,12 +31,16 @@ def test_steps_add_up_and_late_deliveries_are_apart(spark, tmp_path):
     ).write.parquet(f"{tmp_path}/silver")
 
     since = "2026-01-01T00:00:00"
-    on_time, late = latency.measure(spark, scores, payments, str(tmp_path), since)
+    # The commit of an earlier batch, this batch, and a later one
+    times = [(landed + timedelta(seconds=n),) for n in (1, 4, 60)]
+    committed = spark.createDataFrame(times, "timestamp TIMESTAMP")
+    on_time, late = latency.measure(spark, scores, committed, payments, str(tmp_path), since)
     assert (on_time.delivery, on_time.payments) == ("on time", 1)
     assert (late.delivery, late.payments) == ("delivered late", 1)
     assert on_time.payment_to_file[0] == pytest.approx(5, abs=0.1)
     assert on_time.file_to_bronze[0] == pytest.approx(1, abs=0.1)
-    assert on_time.payment_to_score[0] == pytest.approx(5 + on_time.file_to_score[0], abs=0.1)
+    assert on_time.payment_to_score[0] == pytest.approx(9, abs=0.1)
+    assert on_time.file_to_score[0] == pytest.approx(4, abs=0.1)
     # The old payment has no score either, but was made before the measurement
     assert latency.unscored(spark, scores, payments, since) == 0
     assert latency.unscored(spark, scores, payments, "2020-01-01T00:00:00") == 1

@@ -45,12 +45,15 @@ Evidence: [Bronze and silver](lakehouse.md).
 
 ## Phase 3: features, rules and model
 
-- [ ] Every feature uses only data available before the payment it describes.
-- [ ] Streaming features equal the same features computed in batch, for a sample of days.
-- [ ] The model is tested on days after its training period.
-- [ ] It beats the rule baseline (52% precision, 56% recall), reported for each fraud pattern.
-- [ ] Every flagged payment has a score and at least one reason code.
-- [ ] Time from payment to score is measured with the simulator in live mode.
+- [x] Every feature uses only data available before the payment it describes.
+- [x] Streaming features equal the same features computed in batch, for a sample of days.
+- [x] The model is tested on days after its training period.
+- [x] It beats the rule baseline (52% precision, 56% recall), reported for each fraud pattern.
+- [x] Every flagged payment has a score and at least one reason code.
+- [x] Time from payment to score is measured with the simulator in live mode.
+- [x] Every reason given is true for its payment.
+
+Evidence: [Features, rules and model](fraud.md).
 
 ## Phase 4: AI summaries and gold
 

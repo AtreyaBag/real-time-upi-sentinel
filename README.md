@@ -3,9 +3,21 @@
 A real-time UPI fraud and risk lakehouse on Databricks, with a Spark tuning chapter.
 
 UPI payments settle in seconds, but many fraud checks run as next-day batch jobs. UPI Sentinel
-aims to flag suspicious payments within seconds, explain each flag in plain English, and give
+aims to flag suspicious payments within a minute, explain each flag in plain English, and give
 analysts a queue to review. All data is synthetic, and every fraudulent payment is labelled, so
 precision and recall can be measured.
+
+## Results so far
+
+Tested on 7 later days of simulated payments, which the model never saw in training:
+
+| | Precision | Recall |
+|---|---|---|
+| Model | 90% | 90% |
+| Four simple rules | 52% | 56% |
+
+A live payment is scored 33 seconds after it was made (median). Details, including where the model
+fails: [features, rules and model](docs/fraud.md).
 
 ## Status
 
@@ -14,7 +26,7 @@ precision and recall can be measured.
 | 0 | Repo, bundle, CI, Databricks Free Edition checks | Done |
 | 1 | Payment simulator with labelled fraud patterns | Done |
 | 2 | Bronze and silver tables, data-quality rules, SCD2 | Done |
-| 3 | Streaming features, rules, ML scoring with MLflow | Not started |
+| 3 | Streaming features, rules, ML scoring with MLflow | Done |
 | 4 | `ai_query` alert summaries and gold tables | Not started |
 | 5 | Lakebase and the analyst review app | Not started |
 | 6 | Data masking, CI/CD deploys, monitoring dashboard | Not started |
@@ -45,15 +57,16 @@ flowchart LR
 | `pipelines/` | Lakeflow declarative pipeline source |
 | `src/upi_sentinel/` | Python package with the unit-tested logic |
 | `probes/` | Small checks of what the workspace supports |
+| `tools/` | Test of the model on a new simulated world |
 | `tests/` | Local tests, and edge cases that run on Databricks in `tests/databricks/` |
-| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
+| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
 
 ## Run the checks locally
 
 ```bash
 uv sync
 uv run ruff check .
-uv run pytest   # needs Java 17 or later
+uv run pytest -n auto   # needs Java 17 or later
 ```
 
 To deploy to a workspace, follow [docs/setup.md](docs/setup.md).

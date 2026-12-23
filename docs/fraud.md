@@ -81,7 +81,31 @@ have at least one reason, and the check job tests that every reason is true for 
 
 ## Time from payment to score
 
-LATENCY
+A typical live payment has its score **33 seconds** after it was made, and 95% within 50 seconds.
+Measured in one 10-minute run in the test target, with 1,560 payments at about 150 a minute:
+
+| Seconds | Median | 95% within | 99% within |
+|---|---|---|---|
+| Payment to file (the simulator writes one every 10 seconds) | 7.4 | 12.4 | 13.8 |
+| File to bronze | 5.5 | 7.5 | 7.6 |
+| Bronze to saved score | 16.6 | 38.5 | 58.5 |
+| **Payment to score** | **32.6** | **50.4** | **75.6** |
+
+Another 19 payments, which the simulator delivers late on purpose, were scored about 25 seconds after
+their file arrived.
+
+The first run took 99 seconds (median), of which 55 were in the two stateful steps, although a batch held
+at most 150 payments. Each batch saves every state partition, even an empty one. Eight partitions
+instead of the default cut those steps to 7 seconds, with identical results.
+
+To repeat it:
+
+```bash
+databricks bundle deploy -t test --var continuous=true -p upi-sentinel
+# Start the pipeline upi-sentinel-lakehouse-test, and wait until it has caught up
+databricks bundle run live_latency -t test -p upi-sentinel
+databricks bundle deploy -t test -p upi-sentinel   # stop the pipeline too, it uses quota while it runs
+```
 
 ## Edge cases
 
@@ -107,6 +131,9 @@ on both sides of its limit.
 ## Limits
 
 - The data is simulated. The results show that the system works, not how it would perform on real fraud.
+- Heavier traffic has not been measured. Eight state partitions also limit how much work runs in
+  parallel, so a larger load needs more.
+- In normal use the pipeline runs when triggered, and an update takes about 4 minutes, mostly startup.
 - A new model scores only new payments. To score old ones again, fully refresh `payment_scores` alone.
 - State for the last payments of an inactive account is kept until the account is used again.
 - Leave `environment_version` unset for the pipeline. With version 5, the editable package cannot be
