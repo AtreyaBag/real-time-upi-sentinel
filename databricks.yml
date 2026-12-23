@@ -14,6 +14,12 @@ artifacts:
 variables:
   catalog:
     description: Unity Catalog catalog that holds every UPI Sentinel object for the target
+  model:
+    description: Registered model that scores payments
+    default: ${var.catalog}.gold.fraud_model
+  continuous:
+    description: Keep the pipeline running, to score live payments. Off by default to save quota
+    default: false
 
 # Each target takes its workspace from the CLI profile (-p) or DATABRICKS_HOST, so no
 # workspace URL is committed. Free Edition gives one workspace, so dev and prod are
@@ -36,6 +42,8 @@ targets:
       pipelines_development: true
     variables:
       catalog: upi_sentinel_test
+      # Its own data is too small to train on, so it tests the model trained in dev
+      model: upi_sentinel_dev.gold.fraud_model
 
   prod:
     mode: production

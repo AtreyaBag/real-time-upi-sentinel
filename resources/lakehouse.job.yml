@@ -2,7 +2,7 @@ resources:
   jobs:
     refresh_lakehouse:
       name: upi-sentinel-refresh-lakehouse-${bundle.target}
-      description: Loads new files into bronze and silver, then checks that no row was lost
+      description: Loads new files into bronze and silver, scores payments, and checks the result
       performance_target: STANDARD
       max_concurrent_runs: 1
       tags:
@@ -20,6 +20,17 @@ resources:
           python_wheel_task:
             package_name: upi_sentinel
             entry_point: check_silver
+            parameters:
+              - --catalog=${var.catalog}
+        - task_key: check_fraud
+          depends_on:
+            - task_key: refresh
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: check_fraud
             parameters:
               - --catalog=${var.catalog}
       environments:

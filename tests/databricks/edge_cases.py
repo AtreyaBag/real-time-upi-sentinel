@@ -1,4 +1,4 @@
-"""End-to-end edge cases for bronze and silver, run by the edge_cases job in the test target.
+"""End-to-end edge cases from bronze to fraud scores, run by the edge_cases job in the test target.
 
 Usage: edge_cases.py CATALOG RUN_ID STAGE. The write stages drop files into the landing volume and
 the verify stages check the tables. Every id contains the run id, so runs never affect each other.
@@ -6,6 +6,7 @@ the verify stages check the tables. Every id contains the run id, so runs never 
 
 import json
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pyspark.sql import SparkSession
@@ -67,6 +68,69 @@ MERCHANT = {
 }
 
 
+def fraud_payment(name, minute, payer, payee, **changes):
+    """A payment for the feature checks. Its accounts belong to this run and have no profile."""
+    start = datetime(2026, 10, 5, 10)
+    return (
+        payment(
+            f"fraud-{name}",
+            txn_id=f"F{run_id}-{name}",
+            event_ts=(start + timedelta(minutes=minute)).isoformat(timespec="milliseconds") + "Z",
+            payer_vpa=f"{payer}{run_id}@simbank",
+            payee_vpa=f"{payee}{run_id}@{'simbiz' if payee == 'fshop' else 'simbank'}",
+            payee_type="MERCHANT" if payee == "fshop" else "PERSON",
+        )
+        | changes
+    )
+
+
+DELHI = {"city": "Delhi", "lat": 28.7, "lon": 77.1}
+FRAUD_FIRST = [
+    *[fraud_payment(f"burst{i}", i / 4, "burster", "fshop") for i in range(7)],
+    *[fraud_payment(f"in{i}", i, f"victim{i}", "mule", amount=900) for i in range(9)],
+    fraud_payment("home", 0, "flyer", "fshop"),
+    fraud_payment("away", 30, "flyer", "fshop", **DELHI),
+    *[fraud_payment(f"own{i}", i * 600, "swapped", "fshop") for i in range(3)],
+    fraud_payment("stolen", 1801, "swapped", "fshop", amount=9000, device_id="dev-2"),
+    fraud_payment("order1", 0, "late", "fshop"),
+    fraud_payment("order3", 4, "late", "fshop"),
+    # The same moment: neither is before the other
+    fraud_payment("tie1", 0, "tied", "fshop"),
+    fraud_payment("tie2", 0, "tied", "fshop"),
+    fraud_payment("nowhere", 1, "tied", "fshop", lat=None, lon=None, city=None),
+]
+# In a later file, so these need what the stream remembered
+FRAUD_SECOND = [
+    fraud_payment("out", 60, "mule", "boss", amount=8000),
+    fraud_payment("order2", 2, "late", "fshop"),
+    fraud_payment("order4", 4.5, "late", "fshop"),
+]
+# Feature to expected value for each payment
+FEATURES_FIRST = {
+    "sent_5m": {f"burst{i}": i for i in range(7)}
+    | {"order1": 0, "order3": 1, "tie1": 0, "tie2": 0, "nowhere": 2},
+    "payee_payers_60m": {f"in{i}": i for i in range(9)},
+    "round(km_from_last)": {"home": None, "away": 1183, "nowhere": None},
+    "device_age_minutes": {"own0": None, "own1": 600, "stolen": 0},
+}
+FEATURES_SECOND = {
+    "sent_5m": FEATURES_FIRST["sent_5m"] | {"order2": 1, "order4": 3},
+    "got_payers_6h": {"out": 9},
+    "got_amount_6h": {"out": 8100},
+    "payee_payers_60m": FEATURES_FIRST["payee_payers_60m"],
+}
+# A rebuild sees order2 in its place, before order3
+FEATURES_REBUILT = FEATURES_SECOND | {"sent_5m": FEATURES_SECOND["sent_5m"] | {"order3": 2}}
+RULES_FIRST = {
+    "burst5": ["RAPID_BURST"],
+    "burst6": ["RAPID_BURST"],
+    **{f"in{i}": ["MANY_PAYERS"] for i in range(5, 9)},
+    "away": ["IMPOSSIBLE_TRAVEL"],
+    "stolen": ["NEW_DEVICE_LARGE_AMOUNT"],
+}
+RULES_SECOND = RULES_FIRST | {"out": ["QUICK_CASH_OUT"]}
+
+
 def write(feed, batch, lines):
     text = "".join((x if isinstance(x, str) else json.dumps(x)) + "\n" for x in lines)
     folder = Path(layout.landing_path) / feed
@@ -97,6 +161,7 @@ def write_first():
         ],
     )
     write("payments", "1-empty", [])
+    write("payments", "1-fraud", FRAUD_FIRST)
     # Version 3 arrives before version 2
     write("customers", 1, [V1, V3, V1 | {"customer_id": None}])
     write("merchants", 1, [MERCHANT, MERCHANT | {"merchant_id": f"X{run_id}", "vpa": "none"}])
@@ -115,6 +180,7 @@ def write_second():
             payment("june", event_ts="2026-06-15T00:00:00.000Z"),
         ],
     )
+    write("payments", "2-fraud", FRAUD_SECOND)
     write("customers", 2, [V2, V3])  # The late version, and a repeat
 
 
@@ -191,6 +257,21 @@ def verify(cities, history):
     expect("quarantined profiles", sorted(found), expected)
 
 
+def verify_fraud(features, rules):
+    """Exact features, and exactly the expected rules and no others, for this run's payments."""
+    mine = f"txn_id LIKE 'F{run_id}-%'"
+    short = f"substr(txn_id, {len(run_id) + 3})"
+    for feature, expected in features.items():
+        names = ", ".join(f"'{name}'" for name in expected)
+        found = rows(f"""SELECT {short}, {feature} FROM {layout.table("silver", "payment_features")}
+                         WHERE {mine} AND {short} IN ({names})""")
+        expect(f"feature {feature}", dict(found), expected)
+        expect(f"feature {feature} once for each payment", len(found), len(expected))
+    found = rows(f"""SELECT {short}, rule_hits FROM {layout.table("silver", "payment_scores")}
+                     WHERE {mine} AND size(rule_hits) > 0""")
+    expect("rules that fired", dict(found), rules)
+
+
 START_ONLY = [
     (1, "Pune", "2026-01-01", "2026-09-01"),
     (3, "Kochi", "2026-09-01", "None"),
@@ -202,8 +283,14 @@ FULL_HISTORY = [
 ]
 
 
+def verify_first():
+    verify(FIRST, START_ONLY)
+    verify_fraud(FEATURES_FIRST, RULES_FIRST)
+
+
 def verify_second():
     verify(SECOND, FULL_HISTORY)
+    verify_fraud(FEATURES_SECOND, RULES_SECOND)
     [(value,)] = rows(f"""SELECT field_{run_id} FROM {layout.table("bronze", "payments")}
                           WHERE txn_id = '{run_id}-new-field'""")
     expect("a new field becomes a bronze column", value, "x")
@@ -218,6 +305,8 @@ SILVER = [
     "merchants",
     "merchants_quarantine",
 ]
+# A rebuild may change these, because it sees late payments and profiles in their place
+FRAUD = ["payment_features", "payment_scores"]
 MEMORY = Path(layout.landing_path) / "edge_case_fingerprints" / f"{run_id}.json"
 
 
@@ -228,9 +317,13 @@ def fingerprints():
     payment, the only one a rebuild is meant to change.
     """
     result = {}
-    for name in SILVER:
+    for name in SILVER + FRAUD:
         table = layout.table("silver", name)
-        arrival = [c for c in ("_ingested_at", "_source_file") if c in spark.table(table).columns]
+        arrival = [
+            c
+            for c in ("_ingested_at", "_source_file", "scored_at")
+            if c in spark.table(table).columns
+        ]
         columns = f"* EXCEPT ({', '.join(arrival)})" if arrival else "*"
         where = f"WHERE txn_id <> '{run_id}-july'" if name == "payments_enriched" else ""
         [(count, content)] = rows(f"""
@@ -246,25 +339,26 @@ def remember():
     MEMORY.write_text(json.dumps(fingerprints()))
 
 
-def compare():
-    now = fingerprints()
-    for name, before in json.loads(MEMORY.read_text()).items():
-        expect(f"{name} is unchanged", now[name], before)
+def compare(names):
+    now, before = fingerprints(), json.loads(MEMORY.read_text())
+    for name in names:
+        expect(f"{name} is unchanged", now[name], before[name])
 
 
 def verify_unchanged():
     verify_second()
-    compare()
+    compare(SILVER + FRAUD)
 
 
 def verify_rebuilt():
     verify(REBUILT, FULL_HISTORY)
-    compare()
+    verify_fraud(FEATURES_REBUILT, RULES_SECOND)
+    compare(SILVER)
 
 
 stages = {
     "write_first": write_first,
-    "verify_first": lambda: verify(FIRST, START_ONLY),
+    "verify_first": verify_first,
     "write_second": write_second,
     "verify_second": remember,
     "verify_unchanged": verify_unchanged,

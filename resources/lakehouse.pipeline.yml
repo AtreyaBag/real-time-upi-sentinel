@@ -5,7 +5,7 @@ resources:
       catalog: ${var.catalog}
       schema: silver
       serverless: true
-      continuous: false
+      continuous: ${var.continuous}
       channel: current
       root_path: ../pipelines
       libraries:
@@ -13,8 +13,11 @@ resources:
             include: ../pipelines/**
       configuration:
         upi.catalog: ${var.catalog}
+        upi.model: ${var.model}
       environment:
         dependencies:
           - --editable ${workspace.file_path}
+          - lightgbm==4.6.0
+          - mlflow-skinny==3.8.1
       tags:
         project: upi-sentinel

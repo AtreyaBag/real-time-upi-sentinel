@@ -17,5 +17,9 @@ class Layout:
         return f"{self.catalog}.{schema}.{name}"
 
     @property
+    def model(self) -> str:
+        return self.table("gold", "fraud_model")
+
+    @property
     def landing_path(self) -> str:
         return f"/Volumes/{self.catalog}/bronze/landing"

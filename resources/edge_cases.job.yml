@@ -111,6 +111,7 @@ targets:
               depends_on:
                 - task_key: verify_second
                 - task_key: check_second
+                - task_key: check_fraud_second
               pipeline_task:
                 pipeline_id: ${resources.pipelines.lakehouse.id}
             - task_key: verify_unchanged
@@ -146,3 +147,27 @@ targets:
                 entry_point: check_silver
                 parameters:
                   - --catalog=${var.catalog}
+            - task_key: check_fraud_second
+              depends_on:
+                - task_key: load_second
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: check_fraud
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --compare-batch
+            - task_key: check_fraud_rebuilt
+              depends_on:
+                - task_key: rebuild_everything
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: check_fraud
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --compare-batch

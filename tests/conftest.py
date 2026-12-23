@@ -4,6 +4,8 @@ import time
 import pytest
 from pyspark.sql import SparkSession
 
+os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"  # Tests never call home
+
 
 @pytest.fixture(scope="session")
 def spark():
@@ -15,6 +17,11 @@ def spark():
         .config("spark.sql.shuffle.partitions", 2)
         .config("spark.sql.session.timeZone", "UTC")
         .config("spark.ui.enabled", False)
+        # The state store that Databricks uses, and the only one that supports transformWithState
+        .config(
+            "spark.sql.streaming.stateStore.providerClass",
+            "org.apache.spark.sql.execution.streaming.state.RocksDBStateStoreProvider",
+        )
         .getOrCreate()
     )
     yield session

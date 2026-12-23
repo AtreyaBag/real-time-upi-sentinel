@@ -1,0 +1,60 @@
+resources:
+  experiments:
+    fraud_model:
+      name: /Users/${workspace.current_user.userName}/upi-sentinel-fraud-model-${bundle.target}
+
+  jobs:
+    train_model:
+      name: upi-sentinel-train-model-${bundle.target}
+      description: Checks the features, trains and tests the fraud model, then scores with it
+      performance_target: STANDARD
+      max_concurrent_runs: 1
+      tags:
+        project: upi-sentinel
+      tasks:
+        - task_key: check_features
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: check_fraud
+            parameters:
+              - --catalog=${var.catalog}
+              - --compare-batch
+        - task_key: train
+          depends_on:
+            - task_key: check_features
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: train_model
+            parameters:
+              - --catalog=${var.catalog}
+              - --experiment=${resources.experiments.fraud_model.name}
+        - task_key: score
+          depends_on:
+            - task_key: train
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.lakehouse.id}
+        - task_key: check_scores
+          depends_on:
+            - task_key: score
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: check_fraud
+            parameters:
+              - --catalog=${var.catalog}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl
+              - lightgbm==4.6.0
+              - mlflow-skinny==3.8.1
