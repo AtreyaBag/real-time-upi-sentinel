@@ -7,6 +7,7 @@ from pyspark.sql import SparkSession
 from . import checks
 from .alerts import HIGH_RISK
 from .config import Layout
+from .summaries import PROMPT_VERSION
 
 
 def alert_checks(silver: dict[str, str], alerts: str) -> dict[str, str]:
@@ -158,15 +159,15 @@ def report(spark: SparkSession, silver: dict[str, str], gold: dict[str, str]) ->
         FROM {gold["alert_summaries"]}""").first()
     print(f"INFO  {sent} of {payments} payments reached the model ({sent / max(payments, 1):.2%})")
     outcomes = spark.sql(f"""
-        SELECT attempt, status, count(*) AS n FROM {gold["alert_summaries"]}
+        SELECT prompt_version, attempt, status, count(*) AS n FROM {gold["alert_summaries"]}
         GROUP BY ALL ORDER BY ALL""").collect()
-    print(
-        f"INFO  {tried} attempts: " + ", ".join(f"{r.attempt} {r.status} {r.n}" for r in outcomes)
-    )
+    print(f"INFO  {tried} attempts so far")
+    for r in outcomes:
+        print(f"INFO  prompt {r.prompt_version}, attempt {r.attempt}, {r.status}: {r.n}")
     kinds = spark.sql(f"""
         SELECT regexp_replace(problem, '[0-9][0-9.:]*', 'N') AS problem, count(*) AS n
         FROM (SELECT explode(problems) AS problem FROM {gold["alert_summaries"]}
-              WHERE status = 'REJECTED')
+              WHERE status = 'REJECTED' AND prompt_version = {PROMPT_VERSION})
         GROUP BY ALL ORDER BY n DESC, problem LIMIT 15""").collect()
     for row in kinds:
         print(f"INFO  rejected because {row.problem}: {row.n}")

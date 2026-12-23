@@ -37,22 +37,32 @@ def _duration(minutes: float) -> str:
     return _count(int(minutes // 1440), "day")
 
 
+def _ordinal(number: int) -> str:
+    teens = 10 <= number % 100 <= 20
+    return f"{number:,}" + ("th" if teens else {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th"))
+
+
+def _payers(number: int) -> str:
+    return "one payer" if number == 1 else f"{number:,} different payers"
+
+
 def _burst(p: dict) -> str:
+    # Counts this payment too. "11 payments before this one" was often retold as "one of 11"
     if p["sent_5m"] >= 2:
-        return f"The payer had already made {p['sent_5m']} payments in the previous 5 minutes"
+        return f"This was the payer's {_ordinal(p['sent_5m'] + 1)} payment within 5 minutes"
     if p["sent_60m"] >= 3:
-        return f"The payer had already made {p['sent_60m']} payments in the previous hour"
+        return f"This was the payer's {_ordinal(p['sent_60m'] + 1)} payment within an hour"
     return f"The payer's previous payment was {_duration(p['minutes_since_last'])} earlier"
 
 
 def _payee_receiving(p: dict) -> str:
     payments = _count(p["payee_received_60m"], "payment")
-    payers = _count(p["payee_payers_60m"], "different payer")
+    payers = _payers(p["payee_payers_60m"])
     return f"The payee had received {payments} from {payers} in the previous hour"
 
 
 def _money_in(p: dict) -> str:
-    payers = _count(p["got_payers_6h"], "different payer")
+    payers = _payers(p["got_payers_6h"])
     return (
         f"The payer had received Rs {p['got_amount_6h']:,.0f} from {payers} in the previous 6 hours"
     )

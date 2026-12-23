@@ -294,7 +294,7 @@ def verify_alerts():
     )
     print(f"INFO  alerts among this run's planted payments: {sorted(found)}")
     facts = {
-        "burst6": "already made 6 payments in the previous 5 minutes",
+        "burst6": "This was the payer's 7th payment within 5 minutes",
         "away": "1,183 km from the payer's previous location, recorded 30 minutes earlier",
         "stolen": "had not used this device in the previous 30 days",
         "out": "received Rs 8,100 from 9 different payers in the previous 6 hours",

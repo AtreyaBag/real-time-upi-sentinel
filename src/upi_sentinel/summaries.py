@@ -17,7 +17,7 @@ from pyspark.sql import functions as F
 from .config import Layout
 
 MODEL = "system.ai.meta-llama-3-3-70b-instruct"
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2  # Raise it when the prompt or the checks change. Older summaries are then redone
 MAX_REJECTED = 2  # Answers that failed a check. The second attempt is told why
 MAX_FAILED = 10  # Calls that failed, for example while the service was down
 MAX_LENGTH = 500
@@ -30,12 +30,21 @@ PATTERNS = {
     "impossible_travel": "payments too far apart for the time between them",
     "unclear": "none of these fits",
 }
+# What the facts must say before an answer may suggest the pattern
+EVIDENCE = {
+    "rapid_burst": r"payment within",
+    "mule_account": r"received .* different payers",
+    "device_swap": r"this device",
+    "collect_scam": r"requested the money",
+    "impossible_travel": r" km from",
+}
 
 INSTRUCTIONS = f"""You write short alerts for a payment fraud analyst in India.
 Use only the facts below. Do not add a number, a detail or an assumption that is not in them.
 Do not say that the payment is fraud. Say what happened and why it is unusual, using
 the figures from the most important facts.
-Copy amounts and times exactly as written.
+Copy amounts and times exactly as written. If a fact covers a period, such as the previous 30 days,
+name the period, and never turn it into "never" or "not before".
 Answer with:
 - summary: two short sentences in plain English, including the amount
 - likely_pattern: the best match of {"; ".join(f"{k} ({v})" for k, v in PATTERNS.items())}"""
@@ -74,8 +83,12 @@ TOPICS = {
     "merchant": r"\b(merchants?|shops?|stores?|business\w*)\b",
     "request": r"\b(request\w*|collect\w*)\b",
     "money received": r"\b(received|incoming)\b",
+    "an unpaid payee": r"\b((not|n't) (\w+ )?paid|(new|unknown|unfamiliar) (payee|recipient))\b",
     "earlier history": r"\b(30 days|usual\w*|largest|previous\w*|earlier|typical\w*)\b",
 }
+# "Not in the previous 30 days" is what the facts can say. "Never" and "not before" are not
+ALWAYS = re.compile(r"\bnever\b|\bfirst[- ]time\b|(\bnot|n't)\b[^.]*\bbefore\b", re.IGNORECASE)
+ABSENT = re.compile(r"(\bnot|n't) (\w+ )?(paid|used)\b", re.IGNORECASE)
 VERDICT = re.compile(
     r"\b(confirmed|fraudulent|is (a )?(fraud|scam)|(scamm|fraudst)ers?|criminals?|stolen|hacked)\b",
     re.IGNORECASE,
@@ -120,6 +133,8 @@ def problems(answer: str | None, facts: list[str]) -> list[str]:
         found.append("too long")
     if pattern not in PATTERNS:
         found.append("unknown pattern")
+    elif not re.search(EVIDENCE.get(pattern, ""), source):
+        found.append(f"nothing in the facts points to {pattern}")
     known = _numbers(source)
     found += [
         f"{number} is not in the facts"
@@ -138,6 +153,8 @@ def problems(answer: str | None, facts: list[str]) -> list[str]:
         for topic, words in TOPICS.items()
         if re.search(words, summary, re.IGNORECASE) and not re.search(words, source, re.IGNORECASE)
     ]
+    if ALWAYS.search(summary) or (ABSENT.search(summary) and "30 days" not in summary):
+        found.append("it says never, but the facts cover only the previous 30 days")
     if VERDICT.search(summary):
         found.append("it states a verdict")
     if PERSONAL.search(summary):
@@ -149,7 +166,8 @@ def prepare(spark: SparkSession, layout: Layout) -> None:
     """The table of attempts, and the view analysts read. Safe to repeat.
 
     ``facts_key`` ties a summary to the facts it was written from. If a rebuild changes an alert's
-    facts, the old summary is no longer shown and the alert gets a new one.
+    facts, the old summary is no longer shown and the alert gets a new one. The same holds for a
+    summary that passed an older, less strict version of the checks.
     """
     attempts, alerts = layout.table("gold", "alert_summaries"), layout.table("gold", "alerts")
     spark.sql(f"CREATE TABLE IF NOT EXISTS {attempts} ({SCHEMA})")
@@ -163,7 +181,8 @@ def prepare(spark: SparkSession, layout: Layout) -> None:
         LEFT JOIN (
           SELECT txn_id, facts_key, max_by(summary, attempt) AS summary,
                  max_by(likely_pattern, attempt) AS likely_pattern
-          FROM {attempts} WHERE status = 'OK' GROUP BY txn_id, facts_key) s
+          FROM {attempts} WHERE status = 'OK' AND prompt_version = {PROMPT_VERSION}
+          GROUP BY txn_id, facts_key) s
         ON a.txn_id = s.txn_id AND xxhash64(a.facts) = s.facts_key""")
 
 
@@ -180,6 +199,7 @@ def pending(spark: SparkSession, layout: Layout, limit: int) -> list:
                  count_if(status = 'FAILED') AS failed,
                  max_by(problems, attempt) FILTER (WHERE status = 'REJECTED') AS last_problems
           FROM {layout.table("gold", "alert_summaries")}
+          WHERE prompt_version = {PROMPT_VERSION}
           GROUP BY txn_id, facts_key) s
         ON a.txn_id = s.txn_id AND xxhash64(a.facts) = s.facts_key
         WHERE a.severity = 'HIGH'

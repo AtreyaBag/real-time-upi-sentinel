@@ -11,6 +11,7 @@ import json
 from pyspark.sql import SparkSession
 
 from .config import Layout
+from .summaries import PROMPT_VERSION
 
 JUDGE = "system.ai.gpt-oss-120b"
 MAX_TOKENS = 3000  # This model thinks first, and a lower limit cuts its answer off without an error
@@ -56,7 +57,8 @@ def accepted(spark: SparkSession, layout: Layout, sample: int) -> list:
         FROM {layout.table("gold", "alert_summaries")} s
         JOIN {layout.table("gold", "alerts")} a
           ON a.txn_id = s.txn_id AND xxhash64(a.facts) = s.facts_key
-        WHERE s.status = 'OK' ORDER BY xxhash64(s.txn_id), s.txn_id
+        WHERE s.status = 'OK' AND s.prompt_version = {PROMPT_VERSION}
+        ORDER BY xxhash64(s.txn_id), s.txn_id
         LIMIT {int(sample)}""").collect()
 
 
@@ -89,7 +91,8 @@ def pattern_accuracy(spark: SparkSession, layout: Layout) -> list:
                avg(int(s.likely_pattern = l.pattern)) AS correct
         FROM {layout.table("gold", "alert_summaries")} s
         LEFT JOIN review_labels l ON l.txn_id = s.txn_id
-        WHERE s.status = 'OK' GROUP BY 1 ORDER BY 1""").collect()
+        WHERE s.status = 'OK' AND s.prompt_version = {PROMPT_VERSION}
+        GROUP BY 1 ORDER BY 1""").collect()
 
 
 def main(argv: list[str] | None = None) -> None:

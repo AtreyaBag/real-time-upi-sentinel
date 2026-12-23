@@ -68,8 +68,8 @@ def test_the_first_fact_says_what_was_paid(changes, opening):
 @pytest.mark.parametrize(
     ("reason", "changes", "expected"),
     [
-        ("RAPID_BURST", {"sent_5m": 6}, "already made 6 payments in the previous 5 minutes"),
-        ("FAST_PAYMENTS", {"sent_5m": 1, "sent_60m": 3}, "made 3 payments in the previous hour"),
+        ("RAPID_BURST", {"sent_5m": 6}, "the payer's 7th payment within 5 minutes"),
+        ("FAST_PAYMENTS", {"sent_5m": 1, "sent_60m": 3}, "payer's 4th payment within an hour"),
         ("FAST_PAYMENTS", {"minutes_since_last": 0.4}, "less than a minute earlier"),
         ("FAST_PAYMENTS", {"minutes_since_last": 1.9}, "previous payment was 1 minute earlier"),
         (
@@ -80,7 +80,7 @@ def test_the_first_fact_says_what_was_paid(changes, opening):
         (
             "PAYEE_RECEIVING_FAST",
             {"payee_received_60m": 2, "payee_payers_60m": 1},
-            "2 payments from 1 different payer in",
+            "received 2 payments from one payer in the previous hour",
         ),
         (
             "QUICK_CASH_OUT",
@@ -110,6 +110,12 @@ def test_the_first_fact_says_what_was_paid(changes, opening):
 )
 def test_facts_for_reasons(reason, changes, expected):
     assert expected in facts(reason, **changes)[0]
+
+
+def test_ordinals():
+    numbers = [1, 2, 3, 4, 11, 12, 13, 20, 21, 22, 103, 111, 1012]
+    expected = "1st 2nd 3rd 4th 11th 12th 13th 20th 21st 22nd 103rd 111th 1,012th"
+    assert " ".join(alerts._ordinal(n) for n in numbers) == expected
 
 
 def test_reasons_with_the_same_fact_are_told_once():
@@ -180,6 +186,61 @@ def test_faithful_answers_pass(summary):
 )
 def test_each_problem_is_found(text, problem):
     assert problem in summaries.problems(text, FACTS)
+
+
+PAID = "The payer sent Rs 500 to a grocery merchant at 13:10"
+NOT_PAID = "The payer had not paid this payee in the previous 30 days"
+BURST = "This was the payer's 12th payment within 5 minutes"
+ONLY_30_DAYS = "it says never, but the facts cover only the previous 30 days"
+
+
+@pytest.mark.parametrize(
+    ("facts", "claim", "pattern", "expected"),
+    [
+        # Each of these came from a real answer in the first trial
+        (
+            [BURST],
+            "It is one of 11 payments in 5 minutes",
+            "rapid_burst",
+            ["11 is not in the facts"],
+        ),
+        ([BURST], "It is one of 12 payments in 5 minutes", "rapid_burst", []),
+        (
+            [BURST],
+            "The payer had not paid it before",
+            "rapid_burst",
+            ["nothing in the facts is about an unpaid payee", ONLY_30_DAYS],
+        ),
+        ([NOT_PAID], "The payer had not paid this merchant before", "unclear", [ONLY_30_DAYS]),
+        ([NOT_PAID], "The payer hadn't paid this merchant", "unclear", [ONLY_30_DAYS]),
+        ([NOT_PAID], "They never paid it in the last 30 days", "unclear", [ONLY_30_DAYS]),
+        ([NOT_PAID], "The payer had not paid this payee in the last 30 days", "unclear", []),
+        (
+            ["The payment was made outside the payer's home city"],
+            "It was made outside the home city",
+            "impossible_travel",
+            ["nothing in the facts points to impossible_travel"],
+        ),
+        (
+            ["The payee had received 9 payments from one payer in the previous hour"],
+            "The payee received 9 payments in an hour",
+            "mule_account",
+            ["nothing in the facts points to mule_account"],
+        ),
+    ],
+)
+def test_claims_go_no_further_than_the_facts(facts, claim, pattern, expected):
+    text = answer(f"The payer sent Rs 500 at 13:10. {claim}.", pattern)
+    assert summaries.problems(text, [PAID, *facts]) == expected
+
+
+def test_every_pattern_can_be_reached_from_some_fact():
+    p = CALM | {"sent_5m": 2, "payee_payers_60m": 2, "device_age_minutes": 5.0}
+    p |= {"km_from_last": 900.0, "speed_kmh": 900.0, "merchant_age_days": 2.0}
+    p |= {"reason_codes": [r for r in alerts.FACT_FOR if r != "LARGE_AMOUNT"]}
+    text = " ".join(alerts.facts(p))
+    assert all(summaries.re.search(words, text) for words in summaries.EVIDENCE.values())
+    assert set(summaries.EVIDENCE) == set(summaries.PATTERNS) - {"unclear"}
 
 
 def test_the_second_prompt_says_what_was_wrong():
@@ -360,7 +421,7 @@ def test_checks_pass_and_find_each_mismatch(spark, lake):
 
 def good_answer(prompt):
     amount = prompt.split("Rs ")[1].split()[0]
-    return answer(f"The payer sent Rs {amount} to a merchant they had not paid.", "unclear")
+    return answer(f"The payer sent Rs {amount} to a merchant not paid in 30 days.", "unclear")
 
 
 def model(reply):
@@ -389,7 +450,7 @@ def test_only_high_risk_alerts_are_sent_once_and_shown(spark, lake):
     result, [sent] = attempt(spark, lambda p: (good_answer(p), None))
     assert (dict(result), set(sent)) == ({"OK": 2}, {"high", "edge"})
     shown = details(spark)
-    assert shown["high"] == ("AI", "The payer sent Rs 9,000 to a merchant they had not paid.")
+    assert shown["high"] == ("AI", "The payer sent Rs 9,000 to a merchant not paid in 30 days.")
     assert shown["medium"][0] == "RULES" and shown["medium"][1].startswith("The payer sent Rs 700")
     assert attempt(spark, lambda p: (good_answer(p), None)) == ({}, [])  # Nothing left to do
     summaries.prepare(spark, LAYOUT)  # A second run keeps what is there
@@ -441,11 +502,21 @@ def change_facts(spark, lake, name, facts):
 def test_a_summary_is_dropped_when_a_rebuild_changes_the_facts(spark, lake):
     summaries.prepare(spark, LAYOUT)
     attempt(spark, lambda p: (good_answer(p), None))
-    change_facts(spark, lake, "high", ["The payer sent Rs 9,000 to a merchant at 00:01"])
+    change_facts(spark, lake, "high", ["The payer sent Rs 9,000 to a merchant at 00:01", NOT_PAID])
     assert details(spark)["high"][0] == "RULES" and details(spark)["edge"][0] == "AI"
     result, [sent] = attempt(spark, lambda p: (good_answer(p), None))
     assert (dict(result), set(sent)) == ({"OK": 1}, {"high"})
     assert details(spark)["high"][0] == "AI" and len(details(spark)) == 3
+
+
+def test_stricter_checks_apply_to_older_summaries_too(spark, lake, monkeypatch):
+    summaries.prepare(spark, LAYOUT)
+    attempt(spark, lambda p: (good_answer(p), None))
+    monkeypatch.setattr(summaries, "PROMPT_VERSION", summaries.PROMPT_VERSION + 1)
+    summaries.prepare(spark, LAYOUT)
+    assert {by for by, _ in details(spark).values()} == {"RULES"}
+    assert dict(attempt(spark, lambda p: (good_answer(p), None))[0]) == {"OK": 2}
+    assert details(spark)["high"][0] == "AI" and failed(spark) == ""
 
 
 def test_personal_data_in_a_fact_is_never_sent(spark, lake):
