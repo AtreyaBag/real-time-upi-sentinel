@@ -47,6 +47,14 @@ def measure(spark: SparkSession, scores: str, payments: str, landing: str, since
         FROM seconds GROUP BY 1 ORDER BY 1 DESC""").collect()
 
 
+def unscored(spark: SparkSession, scores: str, payments: str, since: str) -> int:
+    """Payments that would otherwise be missing from the result without a word."""
+    return spark.sql(f"""
+        SELECT count(*) FROM {payments} p
+        WHERE event_ts >= '{since}'
+          AND NOT EXISTS (SELECT 1 FROM {scores} s WHERE s.txn_id = p.txn_id)""").first()[0]
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="measure_latency", description=__doc__)
     parser.add_argument("--catalog", required=True)
@@ -55,15 +63,12 @@ def main(argv: list[str] | None = None) -> None:
     layout = Layout(args.catalog)
     spark = SparkSession.builder.getOrCreate()
     spark.conf.set("spark.sql.session.timeZone", "UTC")
-    found = measure(
-        spark,
-        layout.table("silver", "payment_scores"),
-        layout.table("silver", "payments"),
-        layout.landing_path,
-        args.since,
-    )
+    scores, payments = (layout.table("silver", n) for n in ("payment_scores", "payments"))
+    found = measure(spark, scores, payments, layout.landing_path, args.since)
     print("Seconds at the 50th, 95th and 99th percentile")
     for row in found:
         print(f"\n{row.delivery}: {row.payments} payments")
         for step in list(row.asDict())[2:]:
             print(f"  {step:18s}" + "".join(f"{value:9.1f}" for value in row[step]))
+    if missing := unscored(spark, scores, payments, args.since):
+        raise SystemExit(f"{missing} payments have no score yet, so the figures are incomplete")

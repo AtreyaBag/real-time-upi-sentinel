@@ -1,0 +1,39 @@
+from datetime import UTC, datetime, timedelta
+
+import pytest
+
+from upi_sentinel import latency
+
+
+def test_steps_add_up_and_late_deliveries_are_apart(spark, tmp_path):
+    made = datetime(2026, 12, 1, 10, tzinfo=UTC)
+    landing = tmp_path / "payments"
+    landing.mkdir()
+    (landing / "p1.jsonl").write_text("x")
+    landed = datetime.fromtimestamp((landing / "p1.jsonl").stat().st_mtime, UTC)
+    rows = [("t1", landed - timedelta(seconds=5)), ("t2", landed - timedelta(minutes=30))]
+    scores, payments = f"parquet.`{tmp_path}/scores`", f"parquet.`{tmp_path}/silver`"
+    (
+        spark.createDataFrame(
+            [(t, at, landed + timedelta(seconds=1), landed) for t, at in rows],
+            "txn_id STRING, event_ts TIMESTAMP, _ingested_at TIMESTAMP, scored_at TIMESTAMP",
+        )
+        .coalesce(1)
+        .write.parquet(f"{tmp_path}/scores")
+    )
+    old = ("old", made - timedelta(days=900))
+    spark.createDataFrame(
+        [(t, at, "dbfs:/x/p1.jsonl") for t, at in [*rows, old]],
+        "txn_id STRING, event_ts TIMESTAMP, _source_file STRING",
+    ).write.parquet(f"{tmp_path}/silver")
+
+    since = "2026-01-01T00:00:00"
+    on_time, late = latency.measure(spark, scores, payments, str(tmp_path), since)
+    assert (on_time.delivery, on_time.payments) == ("on time", 1)
+    assert (late.delivery, late.payments) == ("delivered late", 1)
+    assert on_time.payment_to_file[0] == pytest.approx(5, abs=0.1)
+    assert on_time.file_to_bronze[0] == pytest.approx(1, abs=0.1)
+    assert on_time.payment_to_score[0] == pytest.approx(5 + on_time.file_to_score[0], abs=0.1)
+    # The old payment has no score either, but was made before the measurement
+    assert latency.unscored(spark, scores, payments, since) == 0
+    assert latency.unscored(spark, scores, payments, "2020-01-01T00:00:00") == 1

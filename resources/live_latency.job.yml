@@ -1,0 +1,47 @@
+# Measures the time from payment to score. Start the pipeline in continuous mode first:
+# docs/fraud.md describes the steps.
+targets:
+  test:
+    resources:
+      jobs:
+        live_latency:
+          name: upi-sentinel-live-latency-${bundle.target}
+          description: Simulates payments in real time and measures how long each took to be scored
+          performance_target: STANDARD
+          max_concurrent_runs: 1
+          tags:
+            project: upi-sentinel
+          parameters:
+            - name: minutes
+              default: "10"
+          environments:
+            - environment_key: default
+              spec:
+                environment_version: "5"
+                dependencies:
+                  - ../dist/*.whl
+          tasks:
+            - task_key: simulate_live
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: simulate
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --live-minutes={{job.parameters.minutes}}
+                  # About 100 payments a minute
+                  - --customers=60000
+            - task_key: measure
+              depends_on:
+                - task_key: simulate_live
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: measure_latency
+                parameters:
+                  - --catalog=${var.catalog}
+                  - --since={{job.start_time.iso_datetime}}
