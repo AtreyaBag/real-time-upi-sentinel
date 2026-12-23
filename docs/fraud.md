@@ -1,0 +1,113 @@
+# Features, rules and model
+
+The `lakehouse` pipeline scores every payment in `silver.payments_enriched`.
+
+```mermaid
+flowchart LR
+  e[(silver.payments_enriched)] --> a[Payee's last hour<br>state per payee]
+  a --> b[Payer's last 30 days, and money just received<br>state per account]
+  b --> f[(silver.payment_features)]
+  f --> r[Six rules] --> s[(silver.payment_scores)]
+  f --> m[LightGBM model<br>from Unity Catalog] --> s
+```
+
+| Table | One row is |
+|---|---|
+| `silver.payment_features` | What was known about a payment at that moment, from earlier payments only |
+| `silver.payment_scores` | Its risk score, whether it is flagged, the rules it hit, the reasons and the model version |
+
+```bash
+databricks bundle run refresh_lakehouse -t dev -p upi-sentinel  # score new payments
+databricks bundle run train_model -t dev -p upi-sentinel        # check features, train, score
+```
+
+Run `refresh_lakehouse` once before the first `train_model`, because training needs the features. Until
+a model exists there is no score table. Labels are read only by training, never by the pipeline.
+
+## Results
+
+The model trains on days 8 to 18, picks its threshold on the next 5 days, and is tested on the last 7.
+The first 7 days are left out, because accounts have no history yet. On the 84,190 payments and 706
+frauds of the test days:
+
+| | Flagged | Precision | Recall |
+|---|---|---|---|
+| **Model** | 710 | **89.6%** | **90.1%** |
+| The six rules | 909 | 60.5% | 77.9% |
+| Baseline: four simple rules | 756 | 52.0% | 55.7% |
+
+| Fraud caught | Model | Six rules | Baseline |
+|---|---|---|---|
+| `collect_scam` | 94.8% | 100% | 0% |
+| `device_swap` | 97.0% | 100% | 49.5% |
+| `impossible_travel` | 98.8% | 79.5% | 68.7% |
+| `mule_account` | 79.3% | 78.3% | 78.3% |
+| `rapid_burst` | 87.4% | 64.3% | 64.3% |
+
+The first payments of a burst or a mule account look normal, so part of those patterns cannot be caught.
+
+### On customers and scammers it has never seen
+
+The test days come from the same simulated world, with the same few scam merchants. `uv run
+tools/new_world.py` trains on one world and tests on another. It runs outside Databricks, so its
+training figures differ slightly from those above.
+
+| | Precision | Recall |
+|---|---|---|
+| Later days, same world | 89.7% | 89.5% |
+| New world | 97.1% | 80.3% |
+
+Four patterns hold up. **`collect_scam` drops from 97% to 40%**: training has only three scam merchants, all
+under 40 days old, so the model misses scammers that are a little older. It needs more examples, or a
+feature about the merchant's other customers. This was not tuned away, because the new world would then
+no longer be an honest test.
+
+## Why the features can be trusted
+
+- **Nothing from the future.** Every window ends strictly before the payment. Two payments at the same
+  moment do not see each other. The payment's own success or failure is not a feature.
+- **Calculated twice.** [`batch_features.py`](../src/upi_sentinel/batch_features.py) computes the same
+  features as SQL windows, sharing no code with the stream. All 359,370 payments in dev match. When data
+  arrived in steps in test, 5 of 10,186 differed, each because a payment arrived late. After a rebuild
+  none did.
+- **One definition.** Training reads the table that the stream wrote, so the model is trained on exactly
+  what it will see.
+
+## Rules and reasons
+
+Rules and their limits are in [`fraud_rules.py`](../src/upi_sentinel/fraud_rules.py). The model decides
+and the rules explain, see [ADR 4](adr/0004-model-decides-rules-explain.md). All 2,938 flagged payments
+have at least one reason, and the check job tests that every reason is true for its payment.
+
+## Time from payment to score
+
+LATENCY
+
+## Edge cases
+
+The `edge_cases` job in the test target runs these on Databricks. Local tests cover every window and rule
+on both sides of its limit.
+
+| Case | Result |
+|---|---|
+| Rows of an account in any order within a batch | Same features |
+| History split over several runs | Same features, from remembered state |
+| Payment arrives late | Uses everything before it. Payments already scored are not revised |
+| Payment arrives over a day late | Scored, but may miss the oldest part of its history |
+| Two payments at the same moment | Neither counts the other |
+| First payment of an account | History features are empty, and it is still scored |
+| Payment without a location | Travel features are empty. The next one uses the last known location |
+| Mule passes money on in a later run | Money received earlier is remembered |
+| Unknown payer or payee | Scored with empty profile features |
+| No new payments | Features and scores identical |
+| No model registered yet | Features are built, scores wait for the first training |
+| Model registry fails for another reason | The update fails, so scoring never stops unnoticed |
+| New model worse than the baseline | Registered, but does not become champion |
+
+## Limits
+
+- The data is simulated. The results show that the system works, not how it would perform on real fraud.
+- A new model scores only new payments. To score old ones again, fully refresh `payment_scores` alone.
+- State for the last payments of an inactive account is kept until the account is used again.
+- Leave `environment_version` unset for the pipeline. With version 5, the editable package cannot be
+  imported and the model cannot be loaded.
