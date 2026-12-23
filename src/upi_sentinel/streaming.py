@@ -39,6 +39,10 @@ SENT_STATE = (
 )
 RECEIVED_STATE = "ts LONG, txn_id STRING, amount DOUBLE, payer STRING, success BOOLEAN"
 
+# Every micro-batch saves each state partition, even an empty one. A live batch holds tens of rows, so
+# the default number of partitions costs more time than the work itself.
+STATE_CONF = {"spark.sql.streaming.stateStore.partitions": "8"}
+
 # Facts known from the payment itself and from the profiles at that moment
 ATTRIBUTES = {
     "amount": "CAST(amount AS DOUBLE)",

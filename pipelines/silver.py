@@ -6,6 +6,7 @@ from pyspark.sql import functions as F
 from upi_sentinel import transforms
 from upi_sentinel.config import Layout
 from upi_sentinel.feeds import CUSTOMERS, FEEDS, MERCHANTS, PAYMENTS, Feed
+from upi_sentinel.streaming import STATE_CONF
 
 layout = Layout(spark.conf.get("upi.catalog"))
 
@@ -64,6 +65,7 @@ for feed in (CUSTOMERS, MERCHANTS):
     name=layout.table("silver", PAYMENTS.name),
     comment="Valid payments, one row for each txn_id",
     cluster_by=["event_ts"],
+    spark_conf=STATE_CONF,
 )
 def payments():
     checked = spark.readStream.table(f"{PAYMENTS.name}_checked")

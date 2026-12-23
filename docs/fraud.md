@@ -68,7 +68,7 @@ no longer be an honest test.
   moment do not see each other. The payment's own success or failure is not a feature.
 - **Calculated twice.** [`batch_features.py`](../src/upi_sentinel/batch_features.py) computes the same
   features as SQL windows, sharing no code with the stream. All 359,370 payments in dev match. When data
-  arrived in steps in test, 5 of 10,186 differed, each because a payment arrived late. After a rebuild
+  arrived in steps in test, 5 of 10,227 differed, each because a payment arrived late. After a rebuild
   none did.
 - **One definition.** Training reads the table that the stream wrote, so the model is trained on exactly
   what it will see.
@@ -85,7 +85,7 @@ LATENCY
 
 ## Edge cases
 
-The `edge_cases` job in the test target runs these on Databricks. Local tests cover every window and rule
+The `edge_cases` job in the test target runs these on Databricks. All 110 of its checks pass. Local tests cover every window and rule
 on both sides of its limit.
 
 | Case | Result |

@@ -5,12 +5,14 @@ Payments that the simulator delivers late on purpose are reported apart from the
 """
 
 import argparse
+import time
 
 from pyspark.sql import SparkSession
 
 from .config import Layout
 
 LATE_SECONDS = 60
+MAX_WAIT_SECONDS = 600
 
 
 def measure(spark: SparkSession, scores: str, payments: str, landing: str, since: str) -> list:
@@ -55,6 +57,15 @@ def unscored(spark: SparkSession, scores: str, payments: str, since: str) -> int
           AND NOT EXISTS (SELECT 1 FROM {scores} s WHERE s.txn_id = p.txn_id)""").first()[0]
 
 
+def wait_until_scored(count_unscored, limit: float = MAX_WAIT_SECONDS, pause: float = 15) -> None:
+    """Scores follow the last payment by a while. Without them the figures would look too good."""
+    deadline = time.monotonic() + limit
+    while missing := count_unscored():
+        if time.monotonic() >= deadline:
+            raise SystemExit(f"{missing} payments still have no score after {limit:.0f} seconds")
+        time.sleep(pause)
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="measure_latency", description=__doc__)
     parser.add_argument("--catalog", required=True)
@@ -64,11 +75,12 @@ def main(argv: list[str] | None = None) -> None:
     spark = SparkSession.builder.getOrCreate()
     spark.conf.set("spark.sql.session.timeZone", "UTC")
     scores, payments = (layout.table("silver", n) for n in ("payment_scores", "payments"))
+    wait_until_scored(lambda: unscored(spark, scores, payments, args.since))
     found = measure(spark, scores, payments, layout.landing_path, args.since)
+    if not found:
+        raise SystemExit(f"No payments were made since {args.since}")
     print("Seconds at the 50th, 95th and 99th percentile")
     for row in found:
         print(f"\n{row.delivery}: {row.payments} payments")
         for step in list(row.asDict())[2:]:
             print(f"  {step:18s}" + "".join(f"{value:9.1f}" for value in row[step]))
-    if missing := unscored(spark, scores, payments, args.since):
-        raise SystemExit(f"{missing} payments have no score yet, so the figures are incomplete")

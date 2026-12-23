@@ -9,7 +9,7 @@ from upi_sentinel.config import Layout
 layout = Layout(spark.conf.get("upi.catalog"))
 
 
-@dp.table(name="payments_payee_features", private=True)
+@dp.table(name="payments_payee_features", private=True, spark_conf=streaming.STATE_CONF)
 def payments_payee_features():
     payments = spark.readStream.table(layout.table("silver", "payments_enriched"))
     return streaming.add_payee_features(streaming.prepare(payments))
@@ -19,6 +19,7 @@ def payments_payee_features():
     name=layout.table("silver", "payment_features"),
     comment="What was known about each payment at the moment it was made, from earlier payments",
     cluster_by=["event_ts"],
+    spark_conf=streaming.STATE_CONF,
 )
 def payment_features():
     return streaming.add_payer_features(spark.readStream.table("payments_payee_features"))
