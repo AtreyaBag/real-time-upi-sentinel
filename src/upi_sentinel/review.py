@@ -2,11 +2,13 @@
 
 The checks in ``summaries.py`` catch wrong numbers and invented topics, but not every wrong claim. A
 second model reads each summary next to its facts and lists what is not supported. It can be wrong
-too, so its findings are printed in full for a person to settle.
+too. Its findings are therefore printed in full for a person to settle, and it also gets summaries
+with a planted error, to see how many it misses.
 """
 
 import argparse
 import json
+import re
 
 from pyspark.sql import SparkSession
 
@@ -62,10 +64,33 @@ def accepted(spark: SparkSession, layout: Layout, sample: int) -> list:
         LIMIT {int(sample)}""").collect()
 
 
-def judge(spark: SparkSession, rows: list) -> dict[str, list[str] | None]:
+# Errors that the checks in summaries.py cannot see
+PLANTED = {
+    "payer and payee swapped": lambda s: re.sub(
+        r"\bpay(er|ee)\b", lambda m: "payee" if m[1] == "er" else "payer", s
+    ),
+    "an invented link": lambda s: f"{s} The payer and the payee live at the same address.",
+    "an invented outcome": lambda s: f"{s} The bank has already reversed the payment.",
+    "an invented habit": lambda s: f"{s} The payer normally sends money only in the morning.",
+}
+
+
+def plant(rows: list) -> dict[str, tuple[str, str, list[str]]]:
+    """Copies of the summaries, each with one error, and the kind of error by id."""
+    kinds, result = list(PLANTED), {}
+    for number, row in enumerate(rows):
+        kind = kinds[number % len(kinds)]
+        changed = PLANTED[kind](row.summary)
+        if changed != row.summary:
+            result[f"planted-{row.txn_id}"] = (kind, changed, row.facts)
+    return result
+
+
+def judge(spark: SparkSession, pairs: dict[str, tuple]) -> dict[str, list[str] | None]:
+    """The findings for each id, from its summary and facts."""
     prompts = [
-        (r.txn_id, QUESTION + "\n".join(f"- {f}." for f in r.facts) + f"\nSummary: {r.summary}")
-        for r in rows
+        (name, QUESTION + "\n".join(f"- {fact}." for fact in facts) + f"\nSummary: {summary}")
+        for name, (summary, facts) in pairs.items()
     ]
     answers = (
         spark.createDataFrame(prompts, "txn_id STRING, prompt STRING")
@@ -99,6 +124,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="review_summaries", description=__doc__)
     parser.add_argument("--catalog", required=True)
     parser.add_argument("--sample", type=int, default=200)
+    parser.add_argument("--planted", type=int, default=100, help="how many also get an error")
     args = parser.parse_args(argv)
     layout = Layout(args.catalog)
     spark = SparkSession.builder.getOrCreate()
@@ -106,7 +132,10 @@ def main(argv: list[str] | None = None) -> None:
     rows = accepted(spark, layout, args.sample)
     if not rows:
         raise SystemExit("There are no accepted summaries to review")
-    verdicts = judge(spark, rows)
+    planted = plant(rows[: args.planted])
+    pairs = {r.txn_id: (r.summary, r.facts) for r in rows}
+    answers = judge(spark, pairs | {name: (text, f) for name, (_, text, f) in planted.items()})
+    verdicts = {txn_id: answers[txn_id] for txn_id in pairs}
     judged = {txn_id: found for txn_id, found in verdicts.items() if found is not None}
     wrong = {txn_id: found for txn_id, found in judged.items() if found}
     print(f"{len(rows)} summaries sampled, {len(judged)} judged, {len(wrong)} with a finding")
@@ -115,6 +144,10 @@ def main(argv: list[str] | None = None) -> None:
             print(
                 json.dumps({"facts": row.facts, "summary": row.summary, "found": wrong[row.txn_id]})
             )
+    print("\nPlanted errors that the judge found")
+    for kind in PLANTED:
+        results = [bool(answers[name]) for name, (k, _, _) in planted.items() if k == kind]
+        print(f"  {kind:26s}{sum(results)} of {len(results)}")
     print("\nSuggested pattern against the label")
     for row in pattern_accuracy(spark, layout):
         share = "" if row.correct is None else f"{row.correct:.1%} correct"

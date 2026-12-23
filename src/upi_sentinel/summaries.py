@@ -17,7 +17,7 @@ from pyspark.sql import functions as F
 from .config import Layout
 
 MODEL = "system.ai.meta-llama-3-3-70b-instruct"
-PROMPT_VERSION = 2  # Raise it when the prompt or the checks change. Older summaries are then redone
+PROMPT_VERSION = 3  # Raise it when the prompt or the checks change. Older summaries are then redone
 MAX_REJECTED = 2  # Answers that failed a check. The second attempt is told why
 MAX_FAILED = 10  # Calls that failed, for example while the service was down
 MAX_LENGTH = 500
@@ -28,26 +28,27 @@ PATTERNS = {
     "device_swap": "a large payment from a device new to the payer",
     "collect_scam": "a new merchant requests money and the payer approves",
     "impossible_travel": "payments too far apart for the time between them",
-    "unclear": "none of these fits",
+    "unclear": "none of the others fits",
 }
-# What the facts must say before an answer may suggest the pattern
+# A pattern may be suggested only if one of the facts matches the first expression. The summary must
+# then match the second, so that it does not leave out what the pattern rests on.
 EVIDENCE = {
-    "rapid_burst": r"payment within",
-    "mule_account": r"received .* different payers",
-    "device_swap": r"this device",
-    "collect_scam": r"requested the money",
-    "impossible_travel": r" km from",
+    "rapid_burst": (r"payment within", r"payments?\b.*\b(minute|hour)", "the number of payments"),
+    "mule_account": (r"received .* different payers", r"\b(payers|people)\b", "the many payers"),
+    "device_swap": (r"this device", r"\bdevice\b", "the device"),
+    "collect_scam": (r"requested the money", r"\brequest", "that the merchant requested the money"),
+    "impossible_travel": (r" km from", r"\d km\b", "the distance in km"),
 }
 
-INSTRUCTIONS = f"""You write short alerts for a payment fraud analyst in India.
+INSTRUCTIONS = """You write short alerts for a payment fraud analyst in India.
 Use only the facts below. Do not add a number, a detail or an assumption that is not in them.
 Do not say that the payment is fraud. Say what happened and why it is unusual, using
 the figures from the most important facts.
 Copy amounts and times exactly as written. If a fact covers a period, such as the previous 30 days,
-name the period, and never turn it into "never" or "not before".
+name the period, and never turn it into "never" or "not before". Give no period for other facts.
 Answer with:
 - summary: two short sentences in plain English, including the amount
-- likely_pattern: the best match of {"; ".join(f"{k} ({v})" for k, v in PATTERNS.items())}"""
+- likely_pattern: the best match of these, and no other:"""
 
 RESPONSE_FORMAT = json.dumps(
     {
@@ -96,13 +97,30 @@ VERDICT = re.compile(
 PERSONAL = re.compile(r"@|\+91|\d{8,}")
 CLOCK = re.compile(r"\b\d{1,2}:\d{2}\b")
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+PERIOD = re.compile(
+    r"\b(?:previous|last|past|within)(?: the| an?| last| previous)* (\d+[\s-])?(minute|hour|day)"
+)
 # Without "one", which is rarely a count
 WORDS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
 WORD = re.compile(rf"\b({'|'.join(WORDS)})\b", re.IGNORECASE)
 
 
+def possible_patterns(facts: list[str]) -> list[str]:
+    """The patterns that at least one fact points to, and always "unclear"."""
+    return [
+        pattern
+        for pattern in PATTERNS
+        if pattern == "unclear" or any(re.search(EVIDENCE[pattern][0], fact) for fact in facts)
+    ]
+
+
 def make_prompt(facts: list[str], problems: list[str] | None = None) -> str:
-    lines = [INSTRUCTIONS, "Facts:", *[f"- {fact}." for fact in facts]]
+    lines = [INSTRUCTIONS]
+    for pattern in possible_patterns(facts):
+        lines.append(f"  - {pattern}: {PATTERNS[pattern]}")
+        if pattern in EVIDENCE:
+            lines[-1] += f". The summary must then mention {EVIDENCE[pattern][2]}"
+    lines += ["Facts:", *[f"- {fact}." for fact in facts]]
     if problems:
         lines.append(f"Your previous answer was rejected: {'; '.join(problems)}.")
     return "\n".join(lines)
@@ -111,6 +129,18 @@ def make_prompt(facts: list[str], problems: list[str] | None = None) -> str:
 def _numbers(text: str) -> list[str]:
     digits = [n.rstrip(",").replace(",", "") for n in NUMBER.findall(CLOCK.sub(" ", text))]
     return digits + [str(WORDS.index(word.lower()) + 2) for word in WORD.findall(text)]
+
+
+def _quantities(text: str) -> list[str]:
+    """Numbers with a unit, and periods such as "previous 5 minutes".
+
+    A right number can still be used wrongly: "first used 7 minutes earlier" is no reason to write
+    "in the previous 7 minutes".
+    """
+    text = text.lower().replace(",", "")
+    units = [f"{n} {unit}" for n, unit in re.findall(r"\b(\d+)[\s-](minute|hour|day|km)", text)]
+    periods = [f"previous {n[:-1]} {unit}" for n, unit in PERIOD.findall(text)]
+    return units + periods
 
 
 def _supported(number: str, known: list[str]) -> bool:
@@ -133,13 +163,20 @@ def problems(answer: str | None, facts: list[str]) -> list[str]:
         found.append("too long")
     if pattern not in PATTERNS:
         found.append("unknown pattern")
-    elif not re.search(EVIDENCE.get(pattern, ""), source):
+    elif pattern not in possible_patterns(facts):
         found.append(f"nothing in the facts points to {pattern}")
+    elif pattern in EVIDENCE and not re.search(EVIDENCE[pattern][1], summary, re.IGNORECASE):
+        found.append(f"{pattern} is suggested without mentioning {EVIDENCE[pattern][2]}")
     known = _numbers(source)
     found += [
         f"{number} is not in the facts"
         for number in dict.fromkeys(_numbers(summary))
         if not _supported(number, known)
+    ]
+    found += [
+        f"{quantity} is not in the facts"
+        for quantity in dict.fromkeys(_quantities(summary))
+        if quantity not in _quantities(source)
     ]
     found += [
         f"{time} is not in the facts"

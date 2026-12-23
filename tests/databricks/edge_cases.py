@@ -11,7 +11,7 @@ from pathlib import Path
 
 from pyspark.sql import SparkSession
 
-from upi_sentinel import summaries
+from upi_sentinel import alerts, summaries
 from upi_sentinel.config import Layout
 
 catalog, run_id, stage = sys.argv[1:]
@@ -286,22 +286,30 @@ def verify_ai_outage():
 
 
 def verify_alerts():
-    """This run's planted fraud: the right alerts, with the right facts. The model may miss some."""
-    found = dict(
-        rows(f"""SELECT substr(txn_id, {len(run_id) + 3}), explanation
-                 FROM {layout.table("gold", "alert_details")}
-                 WHERE txn_id LIKE 'F{run_id}-%'""")
+    """The facts of this run's planted fraud, whether or not the model flagged it."""
+    mine, short = f"txn_id LIKE 'F{run_id}-%'", f"substr(txn_id, {len(run_id) + 3})"
+    flagged = rows(f"SELECT {short} FROM {layout.table('gold', 'alert_details')} WHERE {mine}")
+    print(f"INFO  planted payments that the model flagged: {sorted(name for (name,) in flagged)}")
+    scores = (
+        spark.table(layout.table("silver", "payment_scores"))
+        .where(f"{mine} AND size(rule_hits) > 0")
+        .selectExpr(
+            "* EXCEPT (flagged, reason_codes)", "true AS flagged", "rule_hits AS reason_codes"
+        )
     )
-    print(f"INFO  alerts among this run's planted payments: {sorted(found)}")
+    features = spark.table(layout.table("silver", "payment_features"))
+    enriched = spark.table(layout.table("silver", "payments_enriched"))
+    built = alerts.build(scores, features, enriched).selectExpr(short, "explanation").collect()
+    found = {name: text for name, text in built}
     facts = {
         "burst6": "This was the payer's 7th payment within 5 minutes",
         "away": "1,183 km from the payer's previous location, recorded 30 minutes earlier",
         "stolen": "had not used this device in the previous 30 days",
         "out": "received Rs 8,100 from 9 different payers in the previous 6 hours",
     }
-    for name in facts.keys() & found.keys():
-        expect(f"facts of {name}", facts[name] in found[name], True)
-    expect("at least one planted payment is an alert", bool(facts.keys() & found.keys()), True)
+    for name, text in facts.items():
+        expect(f"facts of {name}", text in found.get(name, "no rule fired"), True)
+    expect("at least one planted payment is an alert", bool(flagged), True)
     [(answered,)] = rows(f"""SELECT count(*) FROM {layout.table("gold", "alert_summaries")}
                              WHERE model <> 'system.ai.no-such-model' AND status <> 'FAILED'""")
     expect("the model answers again after the outage", answered > 0, True)

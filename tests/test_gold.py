@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
+from pyspark.sql import Row
 
 from upi_sentinel import alerts, checks, gold, gold_checks, review, scoring, summaries
 from upi_sentinel.config import Layout
@@ -208,7 +209,7 @@ ONLY_30_DAYS = "it says never, but the facts cover only the previous 30 days"
         (
             [BURST],
             "The payer had not paid it before",
-            "rapid_burst",
+            "unclear",
             ["nothing in the facts is about an unpaid payee", ONLY_30_DAYS],
         ),
         ([NOT_PAID], "The payer had not paid this merchant before", "unclear", [ONLY_30_DAYS]),
@@ -234,12 +235,64 @@ def test_claims_go_no_further_than_the_facts(facts, claim, pattern, expected):
     assert summaries.problems(text, [PAID, *facts]) == expected
 
 
+DEVICE = "The payer first used this device 7 minutes earlier"
+AWAY = "The payment was made outside the payer's home city"
+SHOP = "The merchant requested the money and the payer approved it"
+FAR = "The payment was made 1,183 km from the payer's previous location, recorded 2 hours earlier"
+
+
+@pytest.mark.parametrize(
+    ("facts", "claim", "pattern", "expected"),
+    [
+        # A right number in the wrong place
+        (
+            [DEVICE, AWAY],
+            "The device was first used 7 minutes earlier, and the city changed in the previous "
+            "7 minutes",
+            "device_swap",
+            ["previous 7 minute is not in the facts"],
+        ),
+        ([FAR], "It was 1,183 km away 2 days earlier", "unclear", ["2 day is not in the facts"]),
+        ([BURST], "It is the 12th payment within a 5-minute period", "rapid_burst", []),
+        ([BURST], "They made 12 payments in the last 5 minutes", "rapid_burst", []),
+        # The fact that the pattern rests on is left out
+        (
+            [SHOP],
+            "The amount was paid to a merchant",
+            "collect_scam",
+            ["collect_scam is suggested without mentioning that the merchant requested the money"],
+        ),
+        ([SHOP], "The merchant requested it", "collect_scam", []),
+        (
+            [FAR],
+            "The location is unusual",
+            "impossible_travel",
+            ["impossible_travel is suggested without mentioning the distance in km"],
+        ),
+    ],
+)
+def test_figures_and_patterns_are_used_as_in_the_facts(facts, claim, pattern, expected):
+    text = answer(f"The payer sent Rs 500 at 13:10. {claim}.", pattern)
+    found = summaries.problems(text, [PAID, *facts, "The amount is unusual, as they usually pay"])
+    assert found == expected
+
+
+def test_only_patterns_with_a_fact_behind_them_are_offered():
+    assert summaries.possible_patterns([PAID, AWAY]) == ["unclear"]
+    assert summaries.possible_patterns([PAID, DEVICE, FAR]) == [
+        "device_swap",
+        "impossible_travel",
+        "unclear",
+    ]
+    prompt = summaries.make_prompt([PAID, SHOP])
+    assert "collect_scam" in prompt and "mule_account" not in prompt
+
+
 def test_every_pattern_can_be_reached_from_some_fact():
     p = CALM | {"sent_5m": 2, "payee_payers_60m": 2, "device_age_minutes": 5.0}
     p |= {"km_from_last": 900.0, "speed_kmh": 900.0, "merchant_age_days": 2.0}
     p |= {"reason_codes": [r for r in alerts.FACT_FOR if r != "LARGE_AMOUNT"]}
-    text = " ".join(alerts.facts(p))
-    assert all(summaries.re.search(words, text) for words in summaries.EVIDENCE.values())
+    assert summaries.possible_patterns(alerts.facts(p)) == list(summaries.PATTERNS)
     assert set(summaries.EVIDENCE) == set(summaries.PATTERNS) - {"unclear"}
 
 
@@ -573,6 +626,29 @@ def test_main_reports_an_outage_after_storing_it(spark, lake):
 )
 def test_an_unusable_judgement_is_not_counted_as_fine(text, found):
     assert review.verdict(text) == found
+
+
+def test_planted_errors_change_the_summary_and_pass_the_checks():
+    rows = [Row(txn_id=str(n), summary=GOOD, facts=FACTS) for n in range(len(review.PLANTED))]
+    planted = review.plant(rows)
+    assert {kind for kind, _, _ in planted.values()} == set(review.PLANTED)
+    for _, text, known in planted.values():
+        assert text != GOOD and summaries.problems(answer(text), known) == []
+
+
+def test_main_prints_what_the_judge_found(spark, lake, monkeypatch, tmp_path, capsys):
+    summaries.prepare(spark, LAYOUT)
+    attempt(spark, lambda p: (good_answer(p), None))
+    (tmp_path / "labels").mkdir()
+    (tmp_path / "labels" / "a.jsonl").write_text('{"txn_id":"high","pattern":"unclear"}\n')
+    monkeypatch.setattr(Layout, "landing_path", str(tmp_path))
+    monkeypatch.setattr(
+        review, "judge", lambda s, pairs: {n: ["x"] if "planted" in n else [] for n in pairs}
+    )
+    review.main(["--catalog", "spark_catalog"])
+    printed = capsys.readouterr().out
+    assert "2 summaries sampled, 2 judged, 0 with a finding" in printed
+    assert "an invented link          1 of 1" in printed
 
 
 def test_review_samples_accepted_answers_and_compares_patterns(spark, lake, tmp_path, monkeypatch):
