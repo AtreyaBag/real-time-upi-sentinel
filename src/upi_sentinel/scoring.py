@@ -1,5 +1,6 @@
 """Score payments with the registered model, and say why each flagged payment was flagged."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import pandas as pd
@@ -12,28 +13,48 @@ from .streaming import FEATURES, IDENTITY
 ALIAS = "champion"
 MAX_REASONS = 3
 
-# Features that tell the analyst the same thing share a reason
+
+@dataclass(frozen=True)
+class Reason:
+    """Model features that tell the analyst the same thing, and when that thing is true.
+
+    The condition matters because a feature can raise a score for the opposite reason. A payment to
+    a person has no merchant age, and that alone makes it riskier than one to an old merchant.
+    """
+
+    features: list[str]
+    is_true: Callable[[dict], bool]  # Comparisons with an unknown value (NaN) are false
+
+
 REASONS = {
-    "UNUSUAL_AMOUNT": ["amount", "amount_zscore", "amount_vs_max"],
-    "UNUSUAL_PACE": [
-        "sent_1m",
-        "sent_5m",
-        "sent_60m",
-        "sent_amount_60m",
-        "payees_60m",
-        "minutes_since_last",
-    ],
-    "NEW_DEVICE": ["device_age_minutes"],
-    "UNUSUAL_PLACE": ["km_from_last", "speed_kmh", "away"],
-    "PAYEE_RECEIVING_FAST": ["payee_payers_60m", "payee_received_60m", "payee_amount_60m"],
-    "RECENT_MONEY_IN": ["got_payers_6h", "got_amount_6h"],
-    "NEW_PAYEE": ["new_payee"],
-    "YOUNG_MERCHANT": ["merchant_age_days"],
-    "PAYMENT_TYPE": ["is_collect", "to_merchant"],
-    "PAYER_PROFILE": ["kyc_min", "sent_30d"],
-    "TIME_OF_DAY": ["hour"],
+    "LARGE_AMOUNT": Reason(
+        ["amount", "amount_zscore", "amount_vs_max"],
+        lambda p: p["amount"] >= 5000 or p["amount_zscore"] >= 1.5 or p["amount_vs_max"] >= 1,
+    ),
+    "FAST_PAYMENTS": Reason(
+        ["sent_1m", "sent_5m", "sent_60m", "sent_amount_60m", "payees_60m", "minutes_since_last"],
+        lambda p: p["sent_60m"] >= 3 or p["minutes_since_last"] < 5,
+    ),
+    "NEW_DEVICE": Reason(["device_age_minutes"], lambda p: p["device_age_minutes"] < 1440),
+    "UNUSUAL_PLACE": Reason(
+        ["km_from_last", "speed_kmh", "away"],
+        lambda p: p["km_from_last"] > 100 or p["away"] == 1,
+    ),
+    "PAYEE_RECEIVING_FAST": Reason(
+        ["payee_payers_60m", "payee_received_60m", "payee_amount_60m"],
+        # Normal for a shop
+        lambda p: p["to_merchant"] == 0 and p["payee_received_60m"] >= 2,
+    ),
+    "RECENT_MONEY_IN": Reason(
+        ["got_payers_6h", "got_amount_6h"], lambda p: p["got_amount_6h"] >= p["amount"]
+    ),
+    "NEW_PAYEE": Reason(["new_payee"], lambda p: p["new_payee"] == 1),
+    "YOUNG_MERCHANT": Reason(["merchant_age_days"], lambda p: p["merchant_age_days"] < 90),
+    "COLLECT_REQUEST": Reason(["is_collect", "to_merchant"], lambda p: p["is_collect"] == 1),
+    "LIMITED_KYC": Reason(["kyc_min"], lambda p: p["kyc_min"] == 1),
 }
-REASON_OF = {feature: reason for reason, features in REASONS.items() for feature in features}
+# No single fact stands out, and saying so is better than inventing one
+COMBINATION = "UNUSUAL_COMBINATION"
 
 _boosters = {}
 
@@ -64,18 +85,21 @@ class Model:
         if flagged:
             # One number per feature: how far it pushed this score up or down. The last is the bias.
             pushes = self.booster.predict(values.iloc[flagged], pred_contrib=True)[:, :-1]
-            for i, push in zip(flagged, pushes, strict=True):
-                reasons[i] = explain(dict(zip(names, push, strict=True)))
+            payments = values.iloc[flagged].to_dict("records")
+            for i, push, payment in zip(flagged, pushes, payments, strict=True):
+                reasons[i] = explain(dict(zip(names, push, strict=True)), payment)
         return pd.DataFrame({"risk_score": scores, "model_reasons": reasons}, index=features.index)
 
 
-def explain(pushes: dict[str, float]) -> list[str]:
-    """The strongest reasons for a high score. Always at least one."""
-    totals = dict.fromkeys(REASONS, 0.0)
-    for feature, push in pushes.items():
-        totals[REASON_OF[feature]] += push
-    ranked = sorted(totals, key=totals.get, reverse=True)
-    return [r for r in ranked[:MAX_REASONS] if totals[r] > 0] or ranked[:1]
+def explain(pushes: dict[str, float], payment: dict[str, float]) -> list[str]:
+    """The strongest reasons for a high score that are also true. Always at least one."""
+    totals = {
+        name: sum(pushes.get(feature, 0) for feature in reason.features)
+        for name, reason in REASONS.items()
+        if reason.is_true(payment)
+    }
+    ranked = sorted((name for name in totals if totals[name] > 0), key=totals.get, reverse=True)
+    return ranked[:MAX_REASONS] or [COMBINATION]
 
 
 def load_champion(name: str) -> Model | None:

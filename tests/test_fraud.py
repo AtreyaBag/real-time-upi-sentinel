@@ -226,28 +226,76 @@ def test_other_registry_failures_are_not_hidden(registry, monkeypatch):
 # Scoring
 
 
-def test_every_feature_belongs_to_one_reason():
-    listed = [f for features in scoring.REASONS.values() for f in features]
-    assert sorted(listed) == sorted(FEATURES)
+def test_every_model_feature_belongs_to_one_reason():
+    listed = [f for reason in scoring.REASONS.values() for f in reason.features]
+    assert sorted(listed) == sorted(training.MODEL_FEATURES)
 
 
-def test_reasons_are_the_strongest_pushes_and_never_empty():
-    pushes = {"sent_5m": 2.0, "sent_1m": 1.0, "amount": 2.5, "hour": 0.1, "speed_kmh": 0.2}
-    assert scoring.explain(pushes) == ["UNUSUAL_PACE", "UNUSUAL_AMOUNT", "UNUSUAL_PLACE"]
-    assert scoring.explain({"amount": 1.0, "hour": -1.0}) == ["UNUSUAL_AMOUNT"]
-    assert len(scoring.explain({f: -1.0 for f in FEATURES})) == 1
+def test_reasons_are_the_strongest_true_pushes():
+    payment = QUIET | {"sent_60m": 3, "amount": 5000, "km_from_last": 101}
+    pushes = {"sent_5m": 2.0, "sent_1m": 1.0, "amount": 2.5, "speed_kmh": 0.2}
+    assert scoring.explain(pushes, payment) == ["FAST_PAYMENTS", "LARGE_AMOUNT", "UNUSUAL_PLACE"]
+    assert scoring.explain(pushes | {"amount": -1}, payment) == ["FAST_PAYMENTS", "UNUSUAL_PLACE"]
+
+
+def test_a_payment_to_a_person_is_never_blamed_on_a_young_merchant():
+    person = QUIET | {"to_merchant": 0, "merchant_age_days": float("nan")}
+    assert scoring.explain({"merchant_age_days": 3.0}, person) == ["UNUSUAL_COMBINATION"]
+    young = QUIET | {"merchant_age_days": 89.9}
+    assert scoring.explain({"merchant_age_days": 3.0}, young) == ["YOUNG_MERCHANT"]
+
+
+NAN = float("nan")
+LIMITS = [
+    ("LARGE_AMOUNT", {"amount": 5000}, {"amount": 4999.99}),
+    ("LARGE_AMOUNT", {"amount_zscore": 1.5}, {"amount_zscore": 1.49}),
+    ("LARGE_AMOUNT", {"amount_vs_max": 1}, {"amount_vs_max": NAN}),
+    ("FAST_PAYMENTS", {"sent_60m": 3}, {"sent_60m": 2}),
+    ("FAST_PAYMENTS", {"minutes_since_last": 4.9}, {"minutes_since_last": 5}),
+    ("NEW_DEVICE", {"device_age_minutes": 1439}, {"device_age_minutes": 1440}),
+    ("UNUSUAL_PLACE", {"km_from_last": 100.1}, {"km_from_last": 100}),
+    ("UNUSUAL_PLACE", {"away": 1}, {"away": NAN}),
+    (
+        "PAYEE_RECEIVING_FAST",
+        {"to_merchant": 0, "payee_received_60m": 2},
+        {"to_merchant": 0, "payee_received_60m": 1},
+    ),
+    (
+        "PAYEE_RECEIVING_FAST",
+        {"to_merchant": 0, "payee_received_60m": 2},
+        {"payee_received_60m": 2},
+    ),
+    ("RECENT_MONEY_IN", {"got_amount_6h": 100}, {"got_amount_6h": 99.9}),
+    ("NEW_PAYEE", {"new_payee": 1}, {"new_payee": NAN}),
+    ("YOUNG_MERCHANT", {"merchant_age_days": 89.9}, {"merchant_age_days": 90}),
+    ("COLLECT_REQUEST", {"is_collect": 1}, {}),
+    ("LIMITED_KYC", {"kyc_min": 1}, {}),
+]
+
+
+@pytest.mark.parametrize(("name", "inside", "outside"), LIMITS)
+def test_each_reason_at_its_limit(name, inside, outside):
+    calm = QUIET | {"minutes_since_last": 500.0}
+    assert scoring.REASONS[name].is_true(calm | inside)
+    assert not scoring.REASONS[name].is_true(calm | outside)
+
+
+def test_every_reason_is_tested_and_has_a_claim_to_check():
+    assert {name for name, *_ in LIMITS} == set(scoring.REASONS)
+    known = set(scoring.REASONS) | set(fraud_rules.RULES) | {scoring.COMBINATION}
+    assert set(fraud_checks.CLAIMS) == known
 
 
 def test_scores_in_spark(spark, trained):
     booster, threshold, _ = trained
     model = scoring.Model(booster.model_to_string(), threshold, "3")
-    rows = [{}, {"sent_5m": 9}, {"amount": 8000}, dict.fromkeys(FEATURES)]
+    rows = [{}, {"sent_5m": 9, "sent_60m": 9}, {"amount": 8000}, dict.fromkeys(FEATURES)]
     scored = scoring.score_payments(frame(spark, rows), model).orderBy("txn_id").collect()
     assert [r.flagged for r in scored] == [False, True, True, False]
     assert all(0 <= r.risk_score <= 1 and r.model_version == "3" for r in scored)
     assert scored[0].reason_codes == [] and scored[3].reason_codes == []
-    assert scored[1].reason_codes[:2] == ["RAPID_BURST", "UNUSUAL_PACE"]
-    assert scored[2].rule_hits == [] and scored[2].reason_codes[0] == "UNUSUAL_AMOUNT"
+    assert scored[1].reason_codes[:2] == ["RAPID_BURST", "FAST_PAYMENTS"]
+    assert scored[2].rule_hits == [] and scored[2].reason_codes[0] == "LARGE_AMOUNT"
 
 
 def test_a_score_equal_to_the_threshold_is_flagged_with_reasons(trained):
@@ -262,9 +310,9 @@ def test_a_score_equal_to_the_threshold_is_flagged_with_reasons(trained):
 
 
 def test_score_checks_find_each_problem(spark):
-    good = [("t1", 0.9, True, ["X"]), ("t2", 0.1, False, [])]
+    good = [("t0", 0.9, True, ["RAPID_BURST"]), ("t1", 0.1, False, [])]
     schema = "txn_id STRING, risk_score DOUBLE, flagged BOOLEAN, reason_codes ARRAY<STRING>"
-    spark.createDataFrame([("t1",), ("t2",)], "txn_id STRING").createOrReplaceTempView("feats")
+    frame(spark, [BURST, {}]).createOrReplaceTempView("feats")
 
     def failures(rows):
         spark.createDataFrame(rows, schema).createOrReplaceTempView("scored")
@@ -274,9 +322,15 @@ def test_score_checks_find_each_problem(spark):
     assert failures(good[:1]) == {"every payment has one score": 1}
     assert failures([*good, good[0]]) == {"every payment has one score": 1}
     for bad in (None, float("nan"), 1.1, -0.1):
-        assert failures([good[0], ("t2", bad, False, [])]) == {"every score is between 0 and 1": 1}
-    assert failures([("t1", 0.9, True, []), good[1]]) == {"every flag has a reason": 1}
-    assert failures([good[0], ("t2", 0.1, False, ["X"])]) == {"no reason without a flag": 1}
+        assert failures([good[0], ("t1", bad, False, [])]) == {"every score is between 0 and 1": 1}
+    assert failures([("t0", 0.9, True, []), good[1]]) == {"every flag has a reason": 1}
+    assert failures([good[0], ("t1", 0.1, False, ["UNUSUAL_COMBINATION"])]) == {
+        "no reason without a flag": 1
+    }
+    for false in ("YOUNG_MERCHANT", "RAPID_BURST", "NOT_A_REASON"):
+        assert failures([good[0], ("t1", 0.9, True, [false])]) == {
+            "every reason is true for its payment": 1
+        }
 
 
 def test_check_queries_fail_loudly_when_a_table_is_missing(spark):

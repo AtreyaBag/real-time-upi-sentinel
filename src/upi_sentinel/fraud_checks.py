@@ -7,9 +7,24 @@ import argparse
 
 from pyspark.sql import SparkSession
 
-from . import batch_features, checks
+from . import batch_features, checks, fraud_rules
 from .config import Layout
 from .streaming import FEATURES
+
+# What each reason claims, written apart from the scoring code so the two check each other
+CLAIMS = fraud_rules.RULES | {
+    "LARGE_AMOUNT": "amount >= 5000 OR amount_zscore >= 1.5 OR amount_vs_max >= 1",
+    "FAST_PAYMENTS": "sent_60m >= 3 OR minutes_since_last < 5",
+    "NEW_DEVICE": "device_age_minutes < 24 * 60",
+    "UNUSUAL_PLACE": "km_from_last > 100 OR away = 1",
+    "PAYEE_RECEIVING_FAST": "to_merchant = 0 AND payee_received_60m >= 2",
+    "RECENT_MONEY_IN": "got_amount_6h >= amount",
+    "NEW_PAYEE": "new_payee = 1",
+    "YOUNG_MERCHANT": "to_merchant = 1 AND merchant_age_days < 90",
+    "COLLECT_REQUEST": "is_collect = 1",
+    "LIMITED_KYC": "kyc_min = 1",
+    "UNUSUAL_COMBINATION": "true",
+}
 
 
 def _same_payments(left: str, right: str) -> str:
@@ -27,6 +42,7 @@ def feature_checks(enriched: str, features: str) -> dict[str, str]:
 
 
 def score_checks(features: str, scores: str) -> dict[str, str]:
+    claims = " ".join(f"WHEN '{name}' THEN {claim}" for name, claim in CLAIMS.items())
     return {
         "every payment has one score": _same_payments(features, scores),
         "every score is between 0 and 1": f"""
@@ -34,6 +50,11 @@ def score_checks(features: str, scores: str) -> dict[str, str]:
             WHERE NOT coalesce(risk_score BETWEEN 0 AND 1, false) OR isnan(risk_score)""",
         "every flag has a reason": f"""
             SELECT count(*) FROM {scores} WHERE flagged AND size(reason_codes) = 0""",
+        "every reason is true for its payment": f"""
+            SELECT count(*) FROM (
+              SELECT txn_id, explode(reason_codes) AS reason FROM {scores})
+            JOIN {features} f USING (txn_id)
+            WHERE NOT coalesce(CASE reason {claims} END, false)""",
         "no reason without a flag": f"""
             SELECT count(*) FROM {scores} WHERE NOT flagged AND size(reason_codes) > 0""",
     }
