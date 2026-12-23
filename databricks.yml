@@ -38,7 +38,8 @@ targets:
   # Same setup as dev, in a separate catalog. Edge-case tests write broken data here.
   test:
     presets:
-      trigger_pause_status: PAUSED
+      # No trigger_pause_status here: it silently turns `continuous: true` off, which the live
+      # latency test needs. Give any schedule added later a paused status for this target.
       pipelines_development: true
     variables:
       catalog: upi_sentinel_test
