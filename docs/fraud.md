@@ -101,10 +101,11 @@ instead of the default cut those steps to 7 seconds, with identical results.
 To repeat it:
 
 ```bash
+# This also starts the pipeline. Wait until it has caught up
 databricks bundle deploy -t test --var continuous=true -p upi-sentinel
-# Start the pipeline upi-sentinel-lakehouse-test, and wait until it has caught up
 databricks bundle run live_latency -t test -p upi-sentinel
-databricks bundle deploy -t test -p upi-sentinel   # stop the pipeline too, it uses quota while it runs
+# Stop the pipeline in the workspace, because it uses quota while it runs. Then restore the default
+databricks bundle deploy -t test -p upi-sentinel
 ```
 
 ## Edge cases
