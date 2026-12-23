@@ -110,7 +110,7 @@ databricks bundle deploy -t test -p upi-sentinel
 
 ## Edge cases
 
-The `edge_cases` job in the test target runs these on Databricks. All 110 of its checks pass. Local tests cover every window and rule
+The `edge_cases` job in the test target runs these on Databricks. All of its checks pass. Local tests cover every window and rule
 on both sides of its limit.
 
 | Case | Result |
@@ -135,7 +135,8 @@ on both sides of its limit.
 - Heavier traffic has not been measured. Eight state partitions also limit how much work runs in
   parallel, so a larger load needs more.
 - In normal use the pipeline runs when triggered, and an update takes about 4 minutes, mostly startup.
-- A new model scores only new payments. To score old ones again, fully refresh `payment_scores` alone.
+- A new model scores only new payments. To score old ones again, fully refresh `payment_scores`
+  and then `gold.alerts`, see [Alerts and gold](gold.md#limits).
 - State for the last payments of an inactive account is kept until the account is used again.
 - Leave `environment_version` unset for the pipeline. With version 5, the editable package cannot be
   imported and the model cannot be loaded.

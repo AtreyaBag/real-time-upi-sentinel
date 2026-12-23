@@ -45,7 +45,8 @@ more, on Free Edition serverless compute.
 ## Edge cases
 
 `databricks bundle run edge_cases -t test` runs these on Databricks, in the separate
-`upi_sentinel_test` catalog. It takes about 41 minutes, with the fraud checks in [Features, rules and model](fraud.md#edge-cases). Local tests cover every rule and its limits.
+`upi_sentinel_test` catalog. It takes about 45 minutes and makes 153 checks,
+including those for [fraud](fraud.md#edge-cases) and [gold](gold.md#edge-cases). Local tests cover every rule and its limits.
 
 | Case | Result |
 |---|---|

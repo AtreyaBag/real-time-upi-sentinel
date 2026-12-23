@@ -57,11 +57,13 @@ Evidence: [Features, rules and model](fraud.md).
 
 ## Phase 4: AI summaries and gold
 
-- [ ] Only high-risk payments reach the language model, and the share is measured.
-- [ ] A failed or empty model answer never blocks an alert.
-- [ ] No name, phone or account number is sent to the model.
-- [ ] Summaries are checked against the alert's facts on a sample, with the error rate reported.
-- [ ] Gold totals reconcile with silver.
+- [x] Only high-risk payments reach the language model, and the share is measured.
+- [x] A failed or empty model answer never blocks an alert.
+- [x] No name, phone or account number is sent to the model.
+- [x] Summaries are checked against the alert's facts on a sample, with the error rate reported.
+- [x] Gold totals reconcile with silver.
+
+Evidence: [Alerts and gold](gold.md).
 
 ## Phase 5: Lakebase and review app
 

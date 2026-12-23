@@ -16,6 +16,10 @@ Tested on 7 later days of simulated payments, which the model never saw in train
 | Model | 90% | 90% |
 | Four simple rules | 52% | 56% |
 
+The riskiest 0.7% of payments also get a short AI summary, checked by code against the alert's facts. In
+100 of them read one by one, none made a wrong claim. How that was reached, and what still slips through:
+[alerts and gold](docs/gold.md).
+
 A live payment is scored 33 seconds after it was made (median). Details, including where the model
 fails: [features, rules and model](docs/fraud.md).
 
@@ -27,7 +31,7 @@ fails: [features, rules and model](docs/fraud.md).
 | 1 | Payment simulator with labelled fraud patterns | Done |
 | 2 | Bronze and silver tables, data-quality rules, SCD2 | Done |
 | 3 | Streaming features, rules, ML scoring with MLflow | Done |
-| 4 | `ai_query` alert summaries and gold tables | Not started |
+| 4 | `ai_query` alert summaries and gold tables | Done |
 | 5 | Lakebase and the analyst review app | Not started |
 | 6 | Data masking, CI/CD deploys, monitoring dashboard | Not started |
 | 7 | Spark tuning benchmarks on open-source Spark | Not started |
@@ -42,8 +46,8 @@ flowchart LR
   bronze -->|Quality rules, dedupe, SCD2| silver[(Silver)]
   bronze -->|Bad rows| q[(Quarantine)]
   silver --> feat[Streaming features] --> score[Rules and ML model]
-  score --> gold[(Gold alerts)]
-  score -->|High risk only| ai[ai_query summary] --> gold
+  score --> gold[(Gold alerts and totals)]
+  gold -->|High risk only| ai[ai_query summary, checked by code] --> gold
   gold --> lb[(Lakebase)] --> app[Analyst review app]
   app -->|Decisions become labels| silver
 ```
@@ -59,7 +63,7 @@ flowchart LR
 | `probes/` | Small checks of what the workspace supports |
 | `tools/` | Test of the model on a new simulated world |
 | `tests/` | Local tests, and edge cases that run on Databricks in `tests/databricks/` |
-| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
+| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [alerts and gold](docs/gold.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
 
 ## Run the checks locally
 
