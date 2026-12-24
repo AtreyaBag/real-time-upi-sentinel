@@ -1,6 +1,7 @@
 """The review app against a real Postgres: deciding, colliding, and losing the database."""
 
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
@@ -303,6 +304,33 @@ def test_a_sleeping_database_only_delays_the_answer(server, queue):
         waking.join()
         assert answer.json()["status"] == "BLOCKED"
         assert len(answer.json()["decisions"]) == 1
+
+
+def test_a_database_that_is_switched_off_is_named_as_such(server, queue):
+    """Lakebase refuses the connection with this message, which only an administrator can change."""
+    review_queue.set_up(queue, "app")
+    add_alerts(queue, "T1")
+    off = True
+
+    def password():
+        if off:
+            raise psycopg.OperationalError(
+                "ERROR:  The endpoint has been disabled. Enable it using the API and retry."
+            )
+        return "token"
+
+    store = Store(server.conninfo("app", queue.info.dbname), password, retry_for=15)
+    with TestClient(create_app(store)) as client:
+        started = time.monotonic()
+        answer = decide(client)
+        assert (answer.status_code, answer.json()["kind"]) == (503, "switched_off")
+        assert time.monotonic() - started < 5
+        off = False
+        time.sleep(1)
+        wait = time.monotonic() + 10
+        while not (answer := decide(client)).is_success and time.monotonic() < wait:
+            time.sleep(0.5)
+        assert answer.json()["version"] == 1
 
 
 def test_a_connection_closed_by_the_server_is_replaced(app, queue):

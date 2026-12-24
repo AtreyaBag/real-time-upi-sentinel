@@ -42,6 +42,13 @@ class Unavailable(Exception):
     """The database did not answer in time. Nothing is known to be stored."""
 
 
+class SwitchedOff(Exception):
+    """The database refuses connections until somebody with the right to do so enables it.
+
+    The app does not have that right. It would need to manage the whole Lakebase project.
+    """
+
+
 class NotReady(Exception):
     """The database answers, but no alerts were ever published to it."""
 
@@ -55,20 +62,11 @@ class Rejected(Exception):
 
 
 def lakebase_token() -> str:
-    """A password for one new connection. Also switches the database on if it is switched off.
-
-    A sleeping database wakes up by itself when somebody connects. After a long sleep, Free Edition
-    was seen to switch it off, and then it refuses connections until it is enabled.
-    """
+    """A password for one new connection."""
     from databricks.sdk import WorkspaceClient
-    from databricks.sdk.common.types.fieldmask import FieldMask
-    from databricks.sdk.service.postgres import Endpoint, EndpointSpec
 
-    name, database = os.environ["LAKEBASE_ENDPOINT"], WorkspaceClient().postgres
-    if database.get_endpoint(name).status.disabled:
-        enabled = Endpoint(spec=EndpointSpec(disabled=False))
-        database.update_endpoint(name, enabled, FieldMask(["spec.disabled"])).wait()
-    return database.generate_database_credential(endpoint=name).token
+    endpoint = os.environ["LAKEBASE_ENDPOINT"]
+    return WorkspaceClient().postgres.generate_database_credential(endpoint=endpoint).token
 
 
 class Store:
@@ -78,13 +76,23 @@ class Store:
         password: Callable[[], str] | None = None,
         retry_for: float = RETRY_FOR,
     ) -> None:
+        store = self
+
         class Connection(psycopg.Connection):
             @classmethod
             def connect(cls, conninfo: str = "", **kwargs: Any) -> "Connection":
-                if password:  # Tokens expire after an hour, so each new connection gets its own
-                    kwargs["password"] = password()
-                return super().connect(conninfo, **kwargs)
+                try:
+                    if password:  # Tokens expire after an hour, so each connection gets its own
+                        kwargs["password"] = password()
+                    connection = super().connect(conninfo, **kwargs)
+                except psycopg.OperationalError as error:
+                    # The pool connects in the background and does not pass this message on
+                    store.switched_off = "endpoint has been disabled" in str(error)
+                    raise
+                store.switched_off = False
+                return connection
 
+        self.switched_off = False
         self.retry_for = retry_for
         # No connection is kept while nobody uses the app, so the database can go to sleep
         self.pool = ConnectionPool(
@@ -96,7 +104,7 @@ class Store:
             max_size=5,
             max_idle=60,
             max_lifetime=1800,
-            timeout=min(10, retry_for),
+            timeout=min(3, retry_for),
             reconnect_timeout=5,
             open=False,
         )
@@ -117,6 +125,8 @@ class Store:
             except NOT_READY as error:
                 raise NotReady from error
             except (psycopg.OperationalError, PoolTimeout) as error:
+                if self.switched_off:  # Waiting does not help
+                    raise SwitchedOff from error
                 if time.monotonic() + pause > deadline:
                     raise Unavailable from error
                 time.sleep(pause)

@@ -20,6 +20,7 @@ measure_latency = "upi_sentinel.latency:main"
 
 [dependency-groups]
 dev = [
+  "databricks-sdk==0.180.0",
   "fastapi==0.168.4",
   "httpx>=0.28",
   "lightgbm==4.6.0",

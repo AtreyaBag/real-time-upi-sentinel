@@ -1555,6 +1555,7 @@ source = { editable = "." }
 
 [package.dev-dependencies]
 dev = [
+    { name = "databricks-sdk" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "lightgbm" },
@@ -1577,6 +1578,7 @@ dev = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "databricks-sdk", specifier = "==0.180.0" },
     { name = "fastapi", specifier = "==0.168.4" },
     { name = "httpx", specifier = ">=0.28" },
     { name = "lightgbm", specifier = "==4.6.0" },

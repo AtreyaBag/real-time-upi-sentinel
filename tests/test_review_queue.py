@@ -3,8 +3,12 @@
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from unittest.mock import Mock, create_autospec
 
+import psycopg
 import pytest
+from databricks.sdk import WorkspaceClient
+from databricks.sdk.service.postgres import Endpoint, EndpointHosts, EndpointStatus, PostgresAPI
 
 from upi_sentinel import review_queue
 from upi_sentinel.config import Layout
@@ -67,6 +71,38 @@ def counts(new=0, changed=0, removed=0, kept=0):
 def ready(queue):
     review_queue.set_up(queue)
     return queue
+
+
+# Logging in
+
+
+@pytest.mark.parametrize("disabled", [True, False])
+def test_the_job_switches_the_database_on_and_waits_for_it(monkeypatch, disabled):
+    """With the real SDK classes, because these calls cannot be run without a workspace."""
+    status = EndpointStatus(disabled=disabled, hosts=EndpointHosts(host="db.example.com"))
+    client = create_autospec(WorkspaceClient, instance=True)
+    client.postgres = create_autospec(PostgresAPI, instance=True)
+    client.postgres.get_endpoint.return_value = Endpoint(status=status)
+    client.postgres.generate_database_credential.return_value.token = "secret"
+    client.current_user.me.return_value.user_name = "me@example.com"
+    monkeypatch.setattr("databricks.sdk.WorkspaceClient", lambda: client)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    answers = [psycopg.OperationalError("waking up"), "connected"]
+    connect = Mock(side_effect=answers)
+    monkeypatch.setattr(psycopg, "connect", connect)
+
+    assert review_queue.connect("projects/p/endpoints/e", "review_test") == "connected"
+    used = connect.call_args.kwargs
+    assert (used["host"], used["password"], used["sslmode"]) == (
+        "db.example.com",
+        "secret",
+        "require",
+    )
+    assert client.postgres.update_endpoint.call_count == disabled
+    if disabled:
+        _, change, mask = client.postgres.update_endpoint.call_args.args
+        assert change.spec.disabled is False
+        assert mask.ToJsonString() == "spec.disabled"
 
 
 # Alerts to the queue

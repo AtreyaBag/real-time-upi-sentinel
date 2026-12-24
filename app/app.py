@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from store import NotReady, Rejected, Store, Unavailable, lakebase_token
+from store import NotReady, Rejected, Store, SwitchedOff, Unavailable, lakebase_token
 
 STATIC = Path(__file__).parent / "static"
 STATUSES = Literal["OPEN", "ESCALATED", "BLOCKED", "CLEARED"]
@@ -71,8 +71,13 @@ def create_app(store: Store) -> FastAPI:
 
     @app.exception_handler(Unavailable)
     def unavailable(*_) -> JSONResponse:
-        detail = "The database is not answering. It may be asleep, switched off or restarting."
+        detail = "The database is not answering. It may be asleep or restarting."
         return JSONResponse({"detail": detail, "kind": "unavailable"}, 503, {"Retry-After": "5"})
+
+    @app.exception_handler(SwitchedOff)
+    def switched_off(*_) -> JSONResponse:
+        detail = "The database is switched off. Run the sync_review job to switch it on."
+        return JSONResponse({"detail": detail, "kind": "switched_off"}, 503)
 
     @app.exception_handler(NotReady)
     def not_ready(*_) -> JSONResponse:

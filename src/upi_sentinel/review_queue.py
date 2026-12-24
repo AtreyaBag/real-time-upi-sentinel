@@ -74,12 +74,13 @@ def connect(endpoint: str, database: str, wait: float = 60) -> psycopg.Connectio
     """
     from databricks.sdk import WorkspaceClient
     from databricks.sdk.common.types.fieldmask import FieldMask
-    from databricks.sdk.service.postgres import Endpoint, EndpointSpec
+    from databricks.sdk.service.postgres import Endpoint, EndpointSpec, EndpointType
 
     client = WorkspaceClient()
     status = client.postgres.get_endpoint(endpoint).status
     if status.disabled:
-        enabled = Endpoint(spec=EndpointSpec(disabled=False))
+        kind = EndpointType.ENDPOINT_TYPE_READ_WRITE  # Required, but not changed
+        enabled = Endpoint(spec=EndpointSpec(endpoint_type=kind, disabled=False))
         client.postgres.update_endpoint(endpoint, enabled, FieldMask(["spec.disabled"])).wait()
     host = status.hosts.host
     user = client.current_user.me().user_name
