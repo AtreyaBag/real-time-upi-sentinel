@@ -93,9 +93,9 @@ from them.
 
 ### Cost
 
-An early trial was billed at 0.0055 DBU a call. The final prompts are about 1.3 times as long, so all
-2,513 alerts should cost about 20 DBU with retries, or 1.40 US dollars at a list price of 0.07 a DBU.
-This is an estimate until the final run appears in `system.billing.usage`.
+All 2,513 alerts were billed 15.4 DBU for 2,698 calls, retries included. That is 0.0057 DBU a call, or
+1.08 US dollars in total at a list price of 0.07 a DBU (`system.billing.usage`, 23 December 2026).
+Judging 200 summaries and 100 planted errors with the second model took another 1.35 DBU.
 
 ## How an answer is checked
 

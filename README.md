@@ -23,6 +23,11 @@ The riskiest 0.7% of payments also get a short AI summary, checked by code again
 A live payment is scored 33 seconds after it was made (median). Details, including where the model
 fails: [features, rules and model](docs/fraud.md).
 
+Analysts block, clear or escalate alerts in a [review app](docs/review-app.md) on Postgres. Two people
+cannot overwrite each other, and a lost connection cannot store a decision twice.
+
+![The review app](docs/images/review-app.png)
+
 ## Status
 
 | Phase | Scope | State |
@@ -32,7 +37,7 @@ fails: [features, rules and model](docs/fraud.md).
 | 2 | Bronze and silver tables, data-quality rules, SCD2 | Done |
 | 3 | Streaming features, rules, ML scoring with MLflow | Done |
 | 4 | `ai_query` alert summaries and gold tables | Done |
-| 5 | Lakebase and the analyst review app | Not started |
+| 5 | Lakebase and the analyst review app | Built and tested, one measurement open |
 | 6 | Data masking, CI/CD deploys, monitoring dashboard | Not started |
 | 7 | Spark tuning benchmarks on open-source Spark | Not started |
 | 8 | Architecture diagram, performance report, demo | Not started |
@@ -59,18 +64,19 @@ flowchart LR
 | `databricks.yml` | Declarative Automation Bundle with `dev`, `test` and `prod` targets |
 | `resources/` | Schemas, volumes, jobs and the pipeline |
 | `pipelines/` | Lakeflow declarative pipeline source |
+| `app/` | The analyst review app: FastAPI and one page |
 | `src/upi_sentinel/` | Python package with the unit-tested logic |
 | `probes/` | Small checks of what the workspace supports |
 | `tools/` | Test of the model on a new simulated world |
 | `tests/` | Local tests, and edge cases that run on Databricks in `tests/databricks/` |
-| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [alerts and gold](docs/gold.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
+| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [alerts and gold](docs/gold.md), [review app](docs/review-app.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
 
 ## Run the checks locally
 
 ```bash
 uv sync
 uv run ruff check .
-uv run pytest -n auto   # needs Java 17 or later
+uv run pytest -n auto   # needs Java 17, Postgres 16 and Chrome
 ```
 
 To deploy to a workspace, follow [docs/setup.md](docs/setup.md).

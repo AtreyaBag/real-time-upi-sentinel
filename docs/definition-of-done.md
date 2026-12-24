@@ -67,10 +67,17 @@ Evidence: [Alerts and gold](gold.md).
 
 ## Phase 5: Lakebase and review app
 
-- [ ] An analyst can block, clear or escalate an alert, and each decision is stored once.
-- [ ] Two analysts acting on the same alert cannot overwrite each other unnoticed.
-- [ ] Decisions return to the lakehouse as labels.
-- [ ] The app handles no alerts, a sleeping database and a lost connection.
+- [x] An analyst can block, clear or escalate an alert, and each decision is stored once.
+- [x] Two analysts acting on the same alert cannot overwrite each other unnoticed.
+- [x] A decision whose answer got lost can be sent again and is still stored once.
+- [x] Decisions return to the lakehouse as labels, and the latest one counts.
+- [x] Publishing alerts again never changes a status or a decision.
+- [x] The app can read alerts and decide, and the database refuses it everything else.
+- [x] Full UPI addresses never leave the lakehouse.
+- [x] The app handles no alerts, a sleeping database, one that is switched off, and a lost connection.
+- [ ] The quota that the database and the app use is measured.
+
+Evidence: [The review app](review-app.md).
 
 ## Phase 6: governance, delivery and monitoring
 

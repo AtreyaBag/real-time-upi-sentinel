@@ -23,8 +23,16 @@ What Databricks Free Edition supports, for the features this project depends on.
 ## Limits to design around
 
 - Lakebase suspends only after 24 idle hours, and this workspace tier does not allow a shorter
-  timeout. How the idle time counts against the Free Edition quota is still to be checked, before
-  phase 5.
+  timeout. One connection therefore uses 5.5 DBU: 0.23 an hour, billed for the 24 hours that the
+  database stayed awake (22 December 2026). Asleep it uses none. It can be switched off by hand, see
+  [the review app](review-app.md#quota).
+- About 9 hours after it fell asleep, the database was found switched off, which nobody had done by
+  hand. A sleeping database wakes up when somebody connects, but one that is switched off refuses
+  connections until it is enabled.
+- The Python SDK that serverless environment 5 brings (0.67.0) cannot reach Lakebase. The job
+  installs 0.180.0.
+- No daily limit was reached with 139 DBU in one day (23 December 2026). An account may still have
+  one.
 - Free Edition allows one Lakebase project per account, one 2X-Small SQL warehouse and five job
   tasks at a time
   ([documentation](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)).

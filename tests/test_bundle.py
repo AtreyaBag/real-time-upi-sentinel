@@ -17,6 +17,12 @@ def test_every_target_uses_its_own_catalog():
     assert len(set(catalogs.values())) == 3
 
 
+def test_app_names_are_short_enough_for_databricks():
+    app = yaml.safe_load((ROOT / "resources" / "review.app.yml").read_text())["resources"]["apps"]
+    for target in BUNDLE["targets"]:
+        assert len(app["review"]["name"].replace("${bundle.target}", target)) <= 30
+
+
 def test_no_workspace_url_is_committed():
     assert all("host" not in t.get("workspace", {}) for t in BUNDLE["targets"].values())
 
