@@ -17,6 +17,9 @@ variables:
   model:
     description: Registered model that scores payments
     default: ${var.catalog}.gold.fraud_model
+  postgres_branch:
+    description: Lakebase branch that holds one review database for each target
+    default: projects/upi-sentinel/branches/production
   continuous:
     description: Keep the pipeline running, to score live payments. Off by default to save quota
     default: false

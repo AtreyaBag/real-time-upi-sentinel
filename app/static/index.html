@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alert review · UPI Sentinel</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <img src="/static/icon.svg" alt="" width="26" height="26">
+    <h1>Alert review</h1>
+    <p id="published"></p>
+    <p id="analyst"></p>
+  </header>
+  <div id="banner" class="banner" role="alert" hidden></div>
+  <main>
+    <section class="queue" aria-label="Alerts">
+      <nav id="statuses" class="statuses" aria-label="Status"></nav>
+      <div class="filters">
+        <label>Severity
+          <select id="severity">
+            <option value="">All</option><option value="HIGH">High</option>
+            <option value="MEDIUM">Medium</option>
+          </select>
+        </label>
+        <label>Pattern
+          <select id="pattern">
+            <option value="">All</option>
+            <option value="rapid_burst">Rapid burst</option>
+            <option value="mule_account">Mule account</option>
+            <option value="device_swap">Device swap</option>
+            <option value="collect_scam">Collect scam</option>
+            <option value="impossible_travel">Impossible travel</option>
+            <option value="unclear">Unclear</option>
+          </select>
+        </label>
+        <button id="refresh" type="button" class="quiet">Refresh</button>
+      </div>
+      <ol id="list" class="list"></ol>
+      <button id="more" type="button" class="quiet more" hidden>Show more</button>
+    </section>
+    <article id="detail" class="detail" tabindex="-1" aria-live="polite"></article>
+  </main>
+  <p id="toast" class="toast" role="status"></p>
+  <noscript>This app needs JavaScript.</noscript>
+</body>
+</html>

@@ -1,0 +1,57 @@
+resources:
+  postgres_databases:
+    review_queue:
+      parent: ${var.postgres_branch}
+      database_id: review-${bundle.target}
+      postgres_database: review_${bundle.target}
+      lifecycle:
+        prevent_destroy: true  # Holds the only copy of decisions that are not collected yet
+
+  # Deploying creates the app but does not start it, because a running app uses quota.
+  # `databricks bundle run review` starts it, and it stops by itself after 24 hours.
+  apps:
+    review:
+      name: upi-sentinel-review-${bundle.target}
+      description: Analysts read alerts and block, clear or escalate them
+      source_code_path: ../app
+      config:
+        command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8000"]
+        env:
+          - name: LAKEBASE_ENDPOINT
+            value_from: postgres
+      resources:
+        - name: postgres
+          postgres:
+            branch: ${var.postgres_branch}
+            database: ${resources.postgres_databases.review_queue.id}
+            permission: CAN_CONNECT_AND_CREATE
+
+  jobs:
+    sync_review:
+      name: upi-sentinel-sync-review-${bundle.target}
+      description: Copies analysts' decisions to the lakehouse, and new alerts to the review app
+      performance_target: STANDARD
+      max_concurrent_runs: 1
+      tags:
+        project: upi-sentinel
+      tasks:
+        - task_key: sync
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: sync_review
+            parameters:
+              - --catalog=${var.catalog}
+              - --endpoint=${var.postgres_branch}/endpoints/primary
+              - --database=${resources.postgres_databases.review_queue.postgres_database}
+              - --app=${resources.apps.review.name}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl
+              - databricks-sdk==0.180.0  # The preinstalled one cannot reach Lakebase
+              - psycopg[binary]==3.3.11
