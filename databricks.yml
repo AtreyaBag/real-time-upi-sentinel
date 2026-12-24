@@ -20,6 +20,8 @@ variables:
   postgres_branch:
     description: Lakebase branch that holds one review database for each target
     default: projects/upi-sentinel/branches/production
+  postgres_role:
+    description: Database role that owns the review database, and that runs the sync_review job
   continuous:
     description: Keep the pipeline running, to score live payments. Off by default to save quota
     default: false

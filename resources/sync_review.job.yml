@@ -1,0 +1,30 @@
+resources:
+  jobs:
+    sync_review:
+      name: upi-sentinel-sync-review-${bundle.target}
+      description: Copies analysts' decisions to the lakehouse, and new alerts to the review app
+      performance_target: STANDARD
+      max_concurrent_runs: 1
+      tags:
+        project: upi-sentinel
+      tasks:
+        - task_key: sync
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: sync_review
+            parameters:
+              - --catalog=${var.catalog}
+              - --endpoint=${var.postgres_branch}/endpoints/primary
+              - --database=${resources.postgres_databases.review_queue.postgres_database}
+              - --app=${resources.apps.review.name}
+      environments:
+        - environment_key: default
+          spec:
+            environment_version: "5"
+            dependencies:
+              - ../dist/*.whl
+              - databricks-sdk==0.180.0  # The preinstalled one cannot reach Lakebase
+              - psycopg[binary]==3.3.11

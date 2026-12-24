@@ -20,3 +20,13 @@ resources:
       name: landing
       volume_type: MANAGED
       comment: Files written by the payment simulator, read by Auto Loader
+
+  # Lakebase, for the review app. The project itself is created once by hand, see docs/setup.md.
+  postgres_databases:
+    review_queue:
+      parent: ${var.postgres_branch}
+      database_id: review-${bundle.target}
+      postgres_database: review_${bundle.target}
+      role: ${var.postgres_role}
+      lifecycle:
+        prevent_destroy: true  # Holds the only copy of decisions that are not collected yet
