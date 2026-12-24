@@ -94,6 +94,14 @@ expect("a request sent 5 times succeeds each time", [code for code, _ in answers
 expect("and is stored once", after["version"], one["version"] + 1)
 expect("under the signed-in name", after["decisions"][0]["decided_by"], me)
 
+# A change of mind
+undo = "CLEAR" if after["status"] == "BLOCKED" else "BLOCK"
+code, answer = decide(one, decision(after, undo, note=""))
+expect("changing a decision needs a note", (code, answer.get("kind")), (422, "note_required"))
+code, after = decide(one, decision(after, undo, note="A mistake"))
+expect("and works with one", (code, after.get("status")), (200, STATUS[undo]))
+expect("and the history keeps both", len(after["decisions"]) >= 2, True)
+
 # An old version, then a race
 code, answer = decide(one, decision(after, version=one["version"]))
 expect("a decision on an old version is refused", (code, answer.get("kind")), (409, "conflict"))

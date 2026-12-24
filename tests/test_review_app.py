@@ -247,8 +247,12 @@ def test_another_site_cannot_decide(app, queue):
 def test_the_app_can_only_decide_through_the_rules(server, app, queue):
     add_alerts(queue, "T1")
     decide(app)
+    queue.execute(f"GRANT CREATE ON DATABASE {queue.info.dbname} TO app")  # As Databricks does
+    review_queue.set_up(queue, "app")
     with psycopg.connect(server.conninfo("app", queue.info.dbname), autocommit=True) as limited:
         for statement in (
+            "CREATE SCHEMA mine",
+            "CREATE TABLE review.mine (id int)",
             "UPDATE review.alerts SET status = 'CLEARED'",
             "DELETE FROM review.alerts",
             "INSERT INTO review.decisions VALUES (gen_random_uuid(), 'T1', 2, 'CLEAR', '', 'x')",
@@ -268,7 +272,7 @@ def test_before_the_first_publish_the_app_says_so(server, queue):
     with client_for(server.conninfo("app", queue.info.dbname)) as client:
         for path in ("/api/summary", "/api/alerts", "/api/alerts/T1"):
             answer = get(client, path)
-            assert (answer.status_code, answer.json()["kind"]) == (503, "not_ready")
+            assert (answer.status_code, answer.json()["kind"]) == (500, "not_ready")
         assert decide(client).json()["kind"] == "not_ready"
         review_queue.set_up(queue, "app")
         assert get(client, "/api/alerts").json() == []
@@ -284,7 +288,7 @@ def test_the_app_starts_and_recovers_without_a_database(server, queue):
             assert client.get("/healthz").status_code == 200
             assert client.get("/").status_code == 200
             for answer in (get(client, "/api/alerts"), decide(client)):
-                assert (answer.status_code, answer.json()["kind"]) == (503, "unavailable")
+                assert (answer.status_code, answer.json()["kind"]) == (500, "unavailable")
             server.start()
             assert len(get(client, "/api/alerts").json()) == 1
     finally:
@@ -323,7 +327,7 @@ def test_a_database_that_is_switched_off_is_named_as_such(server, queue):
     with TestClient(create_app(store)) as client:
         started = time.monotonic()
         answer = decide(client)
-        assert (answer.status_code, answer.json()["kind"]) == (503, "switched_off")
+        assert (answer.status_code, answer.json()["kind"]) == (500, "switched_off")
         assert time.monotonic() - started < 5
         off = False
         time.sleep(1)

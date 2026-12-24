@@ -102,6 +102,12 @@ def set_up(connection: psycopg.Connection, app_role: str = "") -> None:
     with connection.transaction():
         connection.execute(files(__package__).joinpath("review_queue.sql").read_text())
         if app_role:
+            # Databricks lets an app create its own schemas, which this one has no use for
+            connection.execute(
+                sql.SQL("REVOKE CREATE ON DATABASE {} FROM {}").format(
+                    sql.Identifier(connection.info.dbname), sql.Identifier(app_role)
+                )
+            )
             for grant in (
                 "GRANT USAGE ON SCHEMA review TO {}",
                 "GRANT SELECT ON review.alerts, review.decisions TO {}",

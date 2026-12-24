@@ -17,6 +17,9 @@ from store import NotReady, Rejected, Store, SwitchedOff, Unavailable, lakebase_
 
 STATIC = Path(__file__).parent / "static"
 STATUSES = Literal["OPEN", "ESCALATED", "BLOCKED", "CLEARED"]
+# 503 would be the usual answer, but Databricks Apps sends a request twice more after a 503. The app
+# has waited for the database by then already, so the analyst would wait three times as long.
+DOWN = 500
 SECURITY = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'self'",
     "X-Content-Type-Options": "nosniff",
@@ -72,17 +75,17 @@ def create_app(store: Store) -> FastAPI:
     @app.exception_handler(Unavailable)
     def unavailable(*_) -> JSONResponse:
         detail = "The database is not answering. It may be asleep or restarting."
-        return JSONResponse({"detail": detail, "kind": "unavailable"}, 503, {"Retry-After": "5"})
+        return JSONResponse({"detail": detail, "kind": "unavailable"}, DOWN)
 
     @app.exception_handler(SwitchedOff)
     def switched_off(*_) -> JSONResponse:
         detail = "The database is switched off. Run the sync_review job to switch it on."
-        return JSONResponse({"detail": detail, "kind": "switched_off"}, 503)
+        return JSONResponse({"detail": detail, "kind": "switched_off"}, DOWN)
 
     @app.exception_handler(NotReady)
     def not_ready(*_) -> JSONResponse:
         detail = "No alerts have been published yet. Run the sync_review job first."
-        return JSONResponse({"detail": detail, "kind": "not_ready"}, 503)
+        return JSONResponse({"detail": detail, "kind": "not_ready"}, DOWN)
 
     @app.exception_handler(psycopg.DataError)
     def not_storable(*_) -> JSONResponse:
