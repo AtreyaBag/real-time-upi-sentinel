@@ -9,34 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import create_app
-from postgres import Proxy
+from postgres import Proxy, add_alerts
 from store import Store
 from upi_sentinel import review_queue
 
 ANITA, RAVI = "anita@example.com", "ravi@example.com"
-
-
-def add_alerts(queue, *names, **changes):
-    values = {
-        "event_ts": "2026-12-20T10:00:00Z",
-        "severity": "HIGH",
-        "risk_score": 0.95,
-        "amount": "48900.50",
-        "payer": "ra***@okbank",
-        "payee": "sh***@okbank",
-        "payer_customer_id": "C1",
-        "facts": ["The payer sent Rs 48,900", "The payer had not used this device"],
-        "description": "A payment from a new device.",
-        "description_by": "AI",
-        "likely_pattern": "device_swap",
-        "content_key": 1,
-    } | changes
-    columns = ", ".join(["txn_id", *values])
-    marks = ", ".join(["%s"] * (len(values) + 1))
-    for name in names:
-        queue.execute(
-            f"INSERT INTO review.alerts ({columns}) VALUES ({marks})", [name, *values.values()]
-        )
 
 
 def client_for(conninfo, retry_for=5.0):

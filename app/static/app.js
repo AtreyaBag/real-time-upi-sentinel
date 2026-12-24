@@ -63,12 +63,12 @@ function toast(text) {
 
 // Queue
 
-function showStatuses(counts = []) {
+function showStatuses(counts) {
   const totals = Object.fromEntries(Object.keys(STATUSES).map((s) => [s, 0]));
-  for (const { status, n } of counts) totals[status] += n;
+  for (const { status, n } of counts ?? []) totals[status] += n;
   $("statuses").replaceChildren(
     ...Object.entries(STATUSES).map(([status, name]) => {
-      const number = counts.length ? totals[status].toLocaleString("en-IN") : "–";
+      const number = counts ? totals[status].toLocaleString("en-IN") : "–";
       const button = h("button", { type: "button" }, h("b", {}, number), h("span", {}, name));
       button.setAttribute("aria-current", String(status === state.status));
       button.onclick = () => {
