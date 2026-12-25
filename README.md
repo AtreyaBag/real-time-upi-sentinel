@@ -37,7 +37,7 @@ cannot overwrite each other, and a lost connection cannot store a decision twice
 | 2 | Bronze and silver tables, data-quality rules, SCD2 | Done |
 | 3 | Streaming features, rules, ML scoring with MLflow | Done |
 | 4 | `ai_query` alert summaries and gold tables | Done |
-| 5 | Lakebase and the analyst review app | Built and tested, one measurement open |
+| 5 | Lakebase and the analyst review app | Done |
 | 6 | Data masking, CI/CD deploys, monitoring dashboard | Not started |
 | 7 | Spark tuning benchmarks on open-source Spark | Not started |
 | 8 | Architecture diagram, performance report, demo | Not started |

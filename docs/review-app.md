@@ -65,8 +65,17 @@ The decisions are test data, so `gold.review_results` says nothing about the mod
 
 ### Quota
 
-- An awake database uses 0.23 DBU an hour. It falls asleep only after 24 idle hours, so opening the app
-  once can use 5.5 DBU. To end that early, switch the database off:
+Measured with `system.billing.usage` and the audit log, 22 to 24 December 2026.
+
+| | DBU an hour |
+|---|---|
+| A running app, medium size | 0.5, for the time it runs |
+| An awake database | 0.23 |
+| A stopped app, a database that is asleep or switched off | 0 |
+
+- One evening of tests on Databricks used 0.19 DBU for 21 minutes of the app and 0.14 for the database.
+- The database falls asleep only after 24 idle hours, so opening the app once can use 5.5 DBU. Billing
+  ends about 20 seconds after it is switched off by hand:
 
   ```bash
   databricks postgres update-endpoint \
@@ -77,7 +86,8 @@ The decisions are test data, so `gold.review_results` says nothing about the mod
   The next `sync_review` run switches it on again.
 - The page never refreshes by itself, and the app keeps no idle connection, so an open tab does not keep
   the database awake.
-- Not measured yet: what a running app uses, and that a switched-off database is no longer billed.
+- A demo uses about 0.73 DBU an hour. Forgetting both for a day uses about 17.5, so stop the app and
+  switch the database off afterwards.
 
 ## Edge cases
 

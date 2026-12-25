@@ -75,7 +75,7 @@ Evidence: [Alerts and gold](gold.md).
 - [x] The app can read alerts and decide, and the database refuses it everything else.
 - [x] Full UPI addresses never leave the lakehouse.
 - [x] The app handles no alerts, a sleeping database, one that is switched off, and a lost connection.
-- [ ] The quota that the database and the app use is measured.
+- [x] The quota that the database and the app use is measured.
 
 Evidence: [The review app](review-app.md).
 
