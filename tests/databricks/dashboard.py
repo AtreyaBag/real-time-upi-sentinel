@@ -69,8 +69,21 @@ for kind, timeline, names, key, run in (
     compare(
         f"{kind} runs that failed",
         shown("sum(failed)", f"kind = '{kind}'", "runs"),
-        f"""SELECT count(DISTINCT IF(result_state IN ('FAILED', 'ERROR', 'TIMED_OUT', 'BLOCKED'),
-              {run}, NULL)) {ours}""",
+        # A run that was tried again counts with its last result
+        f"""SELECT count_if(result_state NOT IN ('SUCCEEDED', 'COMPLETED', 'CANCELLED', 'CANCELED',
+                                                'SKIPPED'))
+            FROM (SELECT result_state, row_number() OVER (
+                    PARTITION BY {run} ORDER BY period_end_time DESC) AS n
+                  {ours} AND result_state IS NOT NULL)
+            WHERE n = 1""",
+    )
+    # Some attempts overlap in the timeline, so their minutes must not be added up
+    compare(
+        f"{kind} runs, longest in minutes",
+        shown("max(minutes)", f"kind = '{kind}'", "runs"),
+        f"""SELECT max(timestampdiff(SECOND, start, end)) / 60
+            FROM (SELECT min(period_start_time) AS start, max(period_end_time) AS end
+                  {ours} GROUP BY {run})""",
     )
 bronze, quarantine = f"{catalog}.bronze.payments", f"{catalog}.silver.payments_quarantine"
 for name, column, query in (
