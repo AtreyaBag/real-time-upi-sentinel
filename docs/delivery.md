@@ -20,7 +20,7 @@ Each step runs only if the one before it succeeded. Why it is built like this:
 | The deploy would delete a schema, a volume or the pipeline | The deploy refuses |
 | A row is missing, a figure is wrong, personal data is not masked | In dev, so prod is not offered |
 | Nobody approves | Before prod |
-| `prod` has no required reviewer in GitHub | Before prod |
+| GitHub would let another branch than `main` deploy, or prod without a reviewer | Before that target is deployed |
 
 - Dev and prod can be deployed only by the account `upi-sentinel-deploy`. For anybody else,
   `bundle validate`, `bundle deploy` and the other bundle commands stop with an error. Admins can still

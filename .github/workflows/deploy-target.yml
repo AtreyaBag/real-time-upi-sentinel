@@ -35,13 +35,16 @@ jobs:
       - uses: databricks/setup-cli@v1.32.0
 
       # GitHub creates a missing environment by itself, but without any rules
-      - name: Make sure that prod needs an approval
-        if: inputs.target == 'prod'
+      - name: Make sure that only main can deploy, and that prod needs an approval
         env:
           GH_TOKEN: ${{ github.token }}
+          RULES: repos/${{ github.repository }}/environments/${{ inputs.target }}
         run: |
-          gh api "repos/$GITHUB_REPOSITORY/environments/prod" \
-            | jq -e 'any(.protection_rules[]; .type == "required_reviewers")'
+          gh api "$RULES/deployment-branch-policies" \
+            | jq -e '[.branch_policies[].name] == ["main"]'
+          if [ "$TARGET" = prod ]; then
+            gh api "$RULES" | jq -e 'any(.protection_rules[]; .type == "required_reviewers")'
+          fi
 
       - name: Validate
         run: databricks bundle validate --strict -t "$TARGET"
