@@ -55,6 +55,7 @@ targets:
       service_principal_name: ${var.deployer}
     variables:
       catalog: upi_sentinel_dev
+      postgres_role: &database_owner ${var.postgres_branch}/roles/upi-sentinel-deploy
 
   # Same setup as dev, in a separate catalog. Edge-case tests write broken data here.
   test:
@@ -73,3 +74,4 @@ targets:
     run_as: *deployer
     variables:
       catalog: upi_sentinel_prod
+      postgres_role: *database_owner
