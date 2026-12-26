@@ -1,15 +1,19 @@
 """The order of a deploy. What GitHub does with it is described in docs/delivery.md."""
 
+import re
+from configparser import ConfigParser
 from pathlib import Path
 
 import yaml
 
-FOLDER = Path(__file__).parents[1] / ".github" / "workflows"
+ROOT = Path(__file__).parents[1]
+FOLDER = ROOT / ".github" / "workflows"
 # YAML reads the key `on` as true
 CI, DEPLOY, TARGET = (
     yaml.safe_load((FOLDER / name).read_text())
     for name in ("ci.yml", "deploy.yml", "deploy-target.yml")
 )
+SETUP = (ROOT / "docs" / "setup.md").read_text()
 STEPS = TARGET["jobs"]["deploy"]["steps"]
 
 
@@ -53,3 +57,15 @@ def test_a_failed_step_stops_the_deploy():
     assert not any("continue-on-error" in step for step in STEPS)
     always = [step["name"] for step in STEPS if "always()" in step.get("if", "")]
     assert always == ["Switch the database off again"]
+
+
+def test_the_deploy_asks_for_the_scopes_that_its_secret_was_made_with():
+    """Asking for a scope that the secret lacks is refused, and the default is to ask for all."""
+    env = TARGET["jobs"]["deploy"]["env"]
+    profile = ConfigParser()
+    profile.read(ROOT / env["DATABRICKS_CONFIG_FILE"])
+    asked = profile[env["DATABRICKS_CONFIG_PROFILE"]]["scopes"].split(",")
+    rows = re.findall(r"^\| `([a-z-]+)` \| (Read|Full access) \|", SETUP, re.MULTILINE)
+    assert asked == [scope + (":read" if level == "Read" else "") for scope, level in rows]
+    # It can make tokens with any scope, so having it is the same as having them all
+    assert "authentication" not in asked

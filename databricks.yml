@@ -32,8 +32,7 @@ variables:
       service_principal: upi-sentinel-deploy
   no_access:
     description: An account that may not see personal data, for the masking test
-    lookup:
-      service_principal: upi-sentinel-no-access
+    default: only the test target needs it
   continuous:
     description: Keep the pipeline running, to score live payments. Off by default to save quota
     default: false
@@ -67,6 +66,9 @@ targets:
       catalog: upi_sentinel_test
       # Its own data is too small to train on, so it tests the model trained in dev
       model: upi_sentinel_dev.gold.fraud_model
+      no_access:
+        lookup:
+          service_principal: upi-sentinel-no-access
 
   prod:
     mode: production

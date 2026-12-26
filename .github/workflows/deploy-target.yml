@@ -22,8 +22,12 @@ jobs:
     env:
       TARGET: ${{ inputs.target }}
       DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
-      DATABRICKS_CLIENT_ID: 6fd2cd6e-5280-4f7d-b556-932cd21e85e7  # upi-sentinel-deploy. Not a secret.
+      DATABRICKS_CLIENT_ID: &deployer 6fd2cd6e-5280-4f7d-b556-932cd21e85e7  # upi-sentinel-deploy. Not a secret.
       DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      BUNDLE_VAR_deployer: *deployer  # Saves a search that the secret has no scope for
+      # Asks for the scopes of the secret. The default is all of them, which would be refused.
+      DATABRICKS_CONFIG_FILE: .github/databricks.cfg
+      DATABRICKS_CONFIG_PROFILE: deploy
       DATABASE: projects/upi-sentinel/branches/production/endpoints/primary
     steps:
       - uses: actions/checkout@v7.0.1

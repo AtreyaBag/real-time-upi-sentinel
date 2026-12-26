@@ -95,11 +95,28 @@ The test target scores with the model of dev, so without one there are no scores
 
 1. In the repository settings, create the environments `dev` and `prod`. Both accept only the branch
    `main`. Add yourself to `prod` as a required reviewer.
-2. In Databricks, generate an OAuth secret for `upi-sentinel-deploy`.
+2. In Databricks, generate an OAuth secret for `upi-sentinel-deploy` with the scopes below. They can't
+   be changed later: for another list, generate a new secret and delete the old one.
 3. Store it in both environments as the secret `DATABRICKS_CLIENT_SECRET`.
 4. Store the workspace address as the repository variable `DATABRICKS_HOST`.
 5. Put the application id of your own deploy account in
    [`deploy-target.yml`](../.github/workflows/deploy-target.yml).
+
+| Scope | Access | Used for |
+|---|---|---|
+| `apps` | Full access | The review app |
+| `dashboards` | Full access | The monitoring dashboard |
+| `jobs` | Full access | Creating and starting the jobs |
+| `mlflow` | Full access | The experiment that holds the training runs |
+| `pipelines` | Full access | The lakehouse pipeline |
+| `postgres` | Full access | The review database, and switching it on and off |
+| `sql` | Read | Finding the SQL warehouse by its name |
+| `unity-catalog` | Full access | Schemas and the volume |
+| `workspace` | Full access | Uploading the code and the state of the deploy |
+
+The workflow asks for the same list, from [`databricks.cfg`](../.github/databricks.cfg). The scopes limit
+what a stolen secret can do directly. They are no full protection, because whoever can start a job can
+run code as the deploy account.
 
 Every push to `main` is now deployed, see [delivery](delivery.md). Dev has no model at first. Train one
 from the Jobs page (`upi-sentinel-train-model-dev`), and the next deploy brings it to prod.
