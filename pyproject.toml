@@ -50,11 +50,11 @@ packages = ["src/upi_sentinel"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["app"]
+pythonpath = ["app", "benchmarks"]
 
 [tool.ruff]
 line-length = 100
-src = ["src", "tests", "app"]
+src = ["src", "tests", "app", "benchmarks"]
 builtins = ["spark"]  # Provided by the Lakeflow pipeline runtime
 
 [tool.ruff.lint]

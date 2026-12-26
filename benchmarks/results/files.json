@@ -1,0 +1,189 @@
+{
+ "experiment": "files",
+ "payments": 100000000,
+ "runs": 5,
+ "spark": "4.3.0",
+ "cores": 4,
+ "memory": "8g",
+ "machine": "x86_64",
+ "variants": [
+  {
+   "variant": "small files",
+   "group": "",
+   "settings": {},
+   "query": "SELECT city, date(event_ts) AS day, count(*) AS payments, sum(amount) AS amount\n        FROM payments_small_files GROUP BY ALL",
+   "median": 22.7,
+   "fastest": 19.91,
+   "slowest": 24.57,
+   "times": [
+    24.57,
+    22.24,
+    24.41,
+    22.7,
+    19.91
+   ],
+   "rows": 1500,
+   "fingerprint": "-2569411217216789119",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(3) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(city#1753, day#1743, payments#1744L, amount#1745, 42))], output=[rows#1746L, fingerprint#1747L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1491]",
+    "            +- *(2) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(city#1753, day#1743, payments#1744L, amount#1745, 42))], output=[count#1849L, bit_xor#1850L])",
+    "               +- *(2) HashAggregate(keys=[city#1753, _groupingexpression#1760], functions=[count(1), sum(amount#1752)], output=[city#1753, day#1743, payments#1744L, amount#1745])",
+    "                  +- AQEShuffleRead coalesced",
+    "                     +- ShuffleQueryStage 0",
+    "                        +- Exchange hashpartitioning(city#1753, _groupingexpression#1760, 200), ENSURE_REQUIREMENTS, [plan_id=1454]",
+    "                           +- *(1) HashAggregate(keys=[city#1753, _groupingexpression#1760], functions=[partial_count(1), partial_sum(amount#1752)], output=[city#1753, _groupingexpression#1760, count#1854L, sum#1855, isEmpty#1856])",
+    "                              +- *(1) Project [amount#1752, city#1753, cast(event_ts#1749 as date) AS _groupingexpression#1760]",
+    "                                 +- *(1) ColumnarToRow",
+    "                                    +- FileScan parquet spark_catalog.default.payments_small_files[event_ts#1749,amount#1752,city#1753] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments_small_files], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<event_ts:timestamp,amount:decimal(12,2),city:string>"
+   ],
+   "read": {
+    "files": 20033,
+    "bytes": 4508083915
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 4,
+     "seconds": 0.6,
+     "median_task": 0.16,
+     "longest_task": 0.17,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 24.7,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 6.4,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 647,
+     "seconds": 72.7,
+     "median_task": 0.1,
+     "longest_task": 0.3,
+     "input_mb": 77.1,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 24.7,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.6
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.9,
+     "median_task": 0.01,
+     "longest_task": 0.04,
+     "input_mb": 3.5,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "after OPTIMIZE",
+   "group": "",
+   "settings": {},
+   "query": "SELECT city, date(event_ts) AS day, count(*) AS payments, sum(amount) AS amount\n        FROM payments_compacted GROUP BY ALL",
+   "median": 11.0,
+   "fastest": 10.09,
+   "slowest": 12.49,
+   "times": [
+    10.09,
+    12.24,
+    12.49,
+    10.92,
+    11.0
+   ],
+   "rows": 1500,
+   "fingerprint": "-2569411217216789119",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(3) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(city#1628, day#1618, payments#1619L, amount#1620, 42))], output=[rows#1621L, fingerprint#1622L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1378]",
+    "            +- *(2) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(city#1628, day#1618, payments#1619L, amount#1620, 42))], output=[count#1724L, bit_xor#1725L])",
+    "               +- *(2) HashAggregate(keys=[city#1628, _groupingexpression#1635], functions=[count(1), sum(amount#1627)], output=[city#1628, day#1618, payments#1619L, amount#1620])",
+    "                  +- AQEShuffleRead coalesced",
+    "                     +- ShuffleQueryStage 0",
+    "                        +- Exchange hashpartitioning(city#1628, _groupingexpression#1635, 200), ENSURE_REQUIREMENTS, [plan_id=1341]",
+    "                           +- *(1) HashAggregate(keys=[city#1628, _groupingexpression#1635], functions=[partial_count(1), partial_sum(amount#1627)], output=[city#1628, _groupingexpression#1635, count#1729L, sum#1730, isEmpty#1731])",
+    "                              +- *(1) Project [amount#1627, city#1628, cast(event_ts#1624 as date) AS _groupingexpression#1635]",
+    "                                 +- *(1) ColumnarToRow",
+    "                                    +- FileScan parquet spark_catalog.default.payments_compacted[event_ts#1624,amount#1627,city#1628] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments_compacted], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<event_ts:timestamp,amount:decimal(12,2),city:string>"
+   ],
+   "read": {
+    "files": 44,
+    "bytes": 4429754281
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 2,
+     "seconds": 0.1,
+     "median_task": 0.03,
+     "longest_task": 0.03,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 2.3,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 1.3,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 43,
+     "seconds": 39.3,
+     "median_task": 0.85,
+     "longest_task": 1.34,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2.3,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.4
+    },
+    {
+     "tasks": 50,
+     "seconds": 1.1,
+     "median_task": 0.02,
+     "longest_task": 0.05,
+     "input_mb": 1.1,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  }
+ ]
+}

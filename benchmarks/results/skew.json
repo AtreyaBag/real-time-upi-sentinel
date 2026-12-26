@@ -1,0 +1,868 @@
+{
+ "experiment": "skew",
+ "payments": 100000000,
+ "runs": 3,
+ "spark": "4.3.0",
+ "cores": 4,
+ "memory": "8g",
+ "machine": "x86_64",
+ "variants": [
+  {
+   "variant": "10%: no fix",
+   "group": "10% to one merchant",
+   "settings": {
+    "spark.sql.adaptive.skewJoin.enabled": "False"
+   },
+   "query": "SELECT p.txn_id, p.amount, v.version, v.name, v.kyc_level\n        FROM (SELECT txn_id, event_ts, amount,\n        if(pmod(xxhash64(txn_id, 'hot'), 100) < 10, 'm00000000@okaxis', payee_vpa) AS payee\n        FROM payments) p JOIN profiles v ON p.payee = v.vpa AND p.event_ts >= v.valid_from AND (v.valid_to IS NULL OR p.event_ts < v.valid_to)",
+   "median": 67.68,
+   "fastest": 61.98,
+   "slowest": 68.24,
+   "times": [
+    61.98,
+    68.24,
+    67.68
+   ],
+   "rows": 100000000,
+   "fingerprint": "5168945000717308510",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#4848, amount#4852, version#4856, name#4857, kyc_level#4858, 42))], output=[rows#4846L, fingerprint#4847L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=6672]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#4848, amount#4852, version#4856, name#4857, kyc_level#4858, 42))], output=[count#5015L, bit_xor#5016L])",
+    "               +- *(5) Project [txn_id#4848, amount#4852, version#4856, name#4857, kyc_level#4858]",
+    "                  +- *(5) SortMergeJoin [payee#4845], [vpa#4855], Inner, ((event_ts#4849 >= valid_from#4859) AND (isnull(valid_to#4860) OR (event_ts#4849 < valid_to#4860)))",
+    "                     :- *(3) Sort [payee#4845 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee#4845, 200), ENSURE_REQUIREMENTS, [plan_id=6561]",
+    "                     :           +- *(1) Project [txn_id#4848, event_ts#4849, amount#4852, if ((pmod(xxhash64(txn_id#4848, hot, 42), 100) < 10)) m00000000@okaxis else payee_vpa#4851 AS payee#4845]",
+    "                     :              +- *(1) Filter (if ((pmod(xxhash64(txn_id#4848, hot, 42), 100) < 10)) true else isnotnull(payee_vpa#4851) AND isnotnull(event_ts#4849))",
+    "                     :                 +- *(1) ColumnarToRow",
+    "                     :                    +- FileScan parquet spark_catalog.default.payments[txn_id#4848,event_ts#4849,payee_vpa#4851,amount#4852] Batched: true, DataFilters: [if ((pmod(xxhash64(txn_id#4848, hot, 42), 100) < 10)) true else isnotnull(payee_vpa#4851), isnot..., Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#4855 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#4855, 200), ENSURE_REQUIREMENTS, [plan_id=6580]",
+    "                                 +- *(2) Filter (isnotnull(vpa#4855) AND isnotnull(valid_from#4859))",
+    "                                    +- *(2) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.profiles[vpa#4855,version#4856,name#4857,kyc_level#4858,valid_from#4859,valid_to#4860] Batched: true, DataFilters: [isnotnull(vpa#4855), isnotnull(valid_from#4859)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,kyc_level:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 52,
+     "seconds": 144.9,
+     "median_task": 2.73,
+     "longest_task": 7.14,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 3165.9,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 182.5,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.8
+    },
+    {
+     "tasks": 35,
+     "seconds": 98.0,
+     "median_task": 2.94,
+     "longest_task": 3.24,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2628.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 2.1
+    },
+    {
+     "tasks": 5,
+     "seconds": 15.8,
+     "median_task": 3.51,
+     "longest_task": 4.0,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 537.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.4
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.02,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "10%: Spark splits it",
+   "group": "10% to one merchant",
+   "settings": {
+    "spark.sql.adaptive.skewJoin.enabled": "True"
+   },
+   "query": "SELECT p.txn_id, p.amount, v.version, v.name, v.kyc_level\n        FROM (SELECT txn_id, event_ts, amount,\n        if(pmod(xxhash64(txn_id, 'hot'), 100) < 10, 'm00000000@okaxis', payee_vpa) AS payee\n        FROM payments) p JOIN profiles v ON p.payee = v.vpa AND p.event_ts >= v.valid_from AND (v.valid_to IS NULL OR p.event_ts < v.valid_to)",
+   "median": 63.76,
+   "fastest": 62.57,
+   "slowest": 80.44,
+   "times": [
+    62.57,
+    80.44,
+    63.76
+   ],
+   "rows": 100000000,
+   "fingerprint": "5168945000717308510",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#5023, amount#5027, version#5031, name#5032, kyc_level#5033, 42))], output=[rows#5021L, fingerprint#5022L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=6913]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#5023, amount#5027, version#5031, name#5032, kyc_level#5033, 42))], output=[count#5190L, bit_xor#5191L])",
+    "               +- *(5) Project [txn_id#5023, amount#5027, version#5031, name#5032, kyc_level#5033]",
+    "                  +- *(5) SortMergeJoin [payee#5020], [vpa#5030], Inner, ((event_ts#5024 >= valid_from#5034) AND (isnull(valid_to#5035) OR (event_ts#5024 < valid_to#5035)))",
+    "                     :- *(3) Sort [payee#5020 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee#5020, 200), ENSURE_REQUIREMENTS, [plan_id=6802]",
+    "                     :           +- *(1) Project [txn_id#5023, event_ts#5024, amount#5027, if ((pmod(xxhash64(txn_id#5023, hot, 42), 100) < 10)) m00000000@okaxis else payee_vpa#5026 AS payee#5020]",
+    "                     :              +- *(1) Filter (if ((pmod(xxhash64(txn_id#5023, hot, 42), 100) < 10)) true else isnotnull(payee_vpa#5026) AND isnotnull(event_ts#5024))",
+    "                     :                 +- *(1) ColumnarToRow",
+    "                     :                    +- FileScan parquet spark_catalog.default.payments[txn_id#5023,event_ts#5024,payee_vpa#5026,amount#5027] Batched: true, DataFilters: [if ((pmod(xxhash64(txn_id#5023, hot, 42), 100) < 10)) true else isnotnull(payee_vpa#5026), isnot..., Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#5030 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#5030, 200), ENSURE_REQUIREMENTS, [plan_id=6821]",
+    "                                 +- *(2) Filter (isnotnull(vpa#5030) AND isnotnull(valid_from#5034))",
+    "                                    +- *(2) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.profiles[vpa#5030,version#5031,name#5032,kyc_level#5033,valid_from#5034,valid_to#5035] Batched: true, DataFilters: [isnotnull(vpa#5030), isnotnull(valid_from#5034)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,kyc_level:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 52,
+     "seconds": 137.2,
+     "median_task": 2.57,
+     "longest_task": 7.39,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 3165.9,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 182.5,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.7
+    },
+    {
+     "tasks": 5,
+     "seconds": 12.6,
+     "median_task": 2.9,
+     "longest_task": 3.08,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 537.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.2
+    },
+    {
+     "tasks": 35,
+     "seconds": 93.2,
+     "median_task": 2.78,
+     "longest_task": 3.04,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2628.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 2.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "10%: salt the hot key",
+   "group": "10% to one merchant",
+   "settings": {
+    "spark.sql.adaptive.skewJoin.enabled": "False"
+   },
+   "query": "SELECT p.txn_id, p.amount, v.version, v.name, v.kyc_level\n        FROM (SELECT *, if(payee = 'm00000000@okaxis', int(pmod(xxhash64(txn_id), 16)), 0) AS salt\n              FROM (SELECT txn_id, event_ts, amount,\n        if(pmod(xxhash64(txn_id, 'hot'), 100) < 10, 'm00000000@okaxis', payee_vpa) AS payee\n        FROM payments)) p\n        JOIN (SELECT *, explode(if(vpa = 'm00000000@okaxis', sequence(0, 15), array(0))) AS salt\n              FROM profiles) v\n        ON p.payee = v.vpa AND p.salt = v.salt AND p.event_ts >= v.valid_from AND (v.valid_to IS NULL OR p.event_ts < v.valid_to)",
+   "median": 66.25,
+   "fastest": 66.14,
+   "slowest": 72.33,
+   "times": [
+    66.14,
+    66.25,
+    72.33
+   ],
+   "rows": 100000000,
+   "fingerprint": "5168945000717308510",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#5200, amount#5204, version#5208, name#5209, kyc_level#5210, 42))], output=[rows#5198L, fingerprint#5199L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=7175]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#5200, amount#5204, version#5208, name#5209, kyc_level#5210, 42))], output=[count#5368L, bit_xor#5369L])",
+    "               +- *(5) Project [txn_id#5200, amount#5204, version#5208, name#5209, kyc_level#5210]",
+    "                  +- *(5) SortMergeJoin [payee#5195, salt#5196], [vpa#5207, salt#5215], Inner, ((event_ts#5201 >= valid_from#5211) AND (isnull(valid_to#5212) OR (event_ts#5201 < valid_to#5212)))",
+    "                     :- *(3) Sort [payee#5195 ASC NULLS FIRST, salt#5196 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee#5195, salt#5196, 200), ENSURE_REQUIREMENTS, [plan_id=7058]",
+    "                     :           +- *(1) Project [txn_id#5200, event_ts#5201, amount#5204, payee#5195, if ((payee#5195 = m00000000@okaxis)) cast(pmod(xxhash64(txn_id#5200, 42), 16) as int) else 0 AS salt#5196]",
+    "                     :              +- *(1) Project [txn_id#5200, event_ts#5201, amount#5204, if ((pmod(xxhash64(txn_id#5200, hot, 42), 100) < 10)) m00000000@okaxis else payee_vpa#5203 AS payee#5195]",
+    "                     :                 +- *(1) Filter ((if ((pmod(xxhash64(txn_id#5200, hot, 42), 100) < 10)) true else isnotnull(payee_vpa#5203) AND if (if ((pmod(xxhash64(txn_id#5200, hot, 42), 100) < 10)) true else (payee_vpa#5203 = m00000000@okaxis)) isnotnull(cast(pmod(xxhash64(txn_id#5200, 42), 16) as int)) else true) AND isnotnull(event_ts#5201))",
+    "                     :                    +- *(1) ColumnarToRow",
+    "                     :                       +- FileScan parquet spark_catalog.default.payments[txn_id#5200,event_ts#5201,payee_vpa#5203,amount#5204] Batched: true, DataFilters: [if ((pmod(xxhash64(txn_id#5200, hot, 42), 100) < 10)) true else isnotnull(payee_vpa#5203), if (i..., Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#5207 ASC NULLS FIRST, salt#5215 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#5207, salt#5215, 200), ENSURE_REQUIREMENTS, [plan_id=7081]",
+    "                                 +- *(2) Generate explode(if ((vpa#5207 = m00000000@okaxis)) org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b else [0]), [vpa#5207, version#5208, name#5209, kyc_level#5210, valid_from#5211, valid_to#5212], false, [salt#5215]",
+    "                                    +- *(2) Filter (isnotnull(vpa#5207) AND isnotnull(valid_from#5211))",
+    "                                       +- *(2) ColumnarToRow",
+    "                                          +- FileScan parquet spark_catalog.default.profiles[vpa#5207,version#5208,name#5209,kyc_level#5210,valid_from#5211,valid_to#5212] Batched: true, DataFilters: [isnotnull(vpa#5207), isnotnull(valid_from#5211)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,kyc_level:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 55,
+     "seconds": 157.3,
+     "median_task": 2.8,
+     "longest_task": 4.29,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 3311.2,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 63.3,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.0
+    },
+    {
+     "tasks": 5,
+     "seconds": 14.5,
+     "median_task": 3.34,
+     "longest_task": 3.46,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 543.8,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.4
+    },
+    {
+     "tasks": 35,
+     "seconds": 101.4,
+     "median_task": 3.01,
+     "longest_task": 3.53,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2767.4,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.9
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "50%: no fix",
+   "group": "50% to one merchant",
+   "settings": {
+    "spark.sql.adaptive.skewJoin.enabled": "False"
+   },
+   "query": "SELECT p.txn_id, p.amount, v.version, v.name, v.kyc_level\n        FROM (SELECT txn_id, event_ts, amount,\n        if(pmod(xxhash64(txn_id, 'hot'), 100) < 50, 'm00000000@okaxis', payee_vpa) AS payee\n        FROM payments) p JOIN profiles v ON p.payee = v.vpa AND p.event_ts >= v.valid_from AND (v.valid_to IS NULL OR p.event_ts < v.valid_to)",
+   "median": 75.74,
+   "fastest": 74.54,
+   "slowest": 83.29,
+   "times": [
+    74.54,
+    75.74,
+    83.29
+   ],
+   "rows": 100000000,
+   "fingerprint": "3184574663794937092",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#4141, amount#4145, version#4149, name#4150, kyc_level#4151, 42))], output=[rows#4139L, fingerprint#4140L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=5655]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#4141, amount#4145, version#4149, name#4150, kyc_level#4151, 42))], output=[count#4308L, bit_xor#4309L])",
+    "               +- *(5) Project [txn_id#4141, amount#4145, version#4149, name#4150, kyc_level#4151]",
+    "                  +- *(5) SortMergeJoin [payee#4138], [vpa#4148], Inner, ((event_ts#4142 >= valid_from#4152) AND (isnull(valid_to#4153) OR (event_ts#4142 < valid_to#4153)))",
+    "                     :- *(3) Sort [payee#4138 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee#4138, 200), ENSURE_REQUIREMENTS, [plan_id=5544]",
+    "                     :           +- *(1) Project [txn_id#4141, event_ts#4142, amount#4145, if ((pmod(xxhash64(txn_id#4141, hot, 42), 100) < 50)) m00000000@okaxis else payee_vpa#4144 AS payee#4138]",
+    "                     :              +- *(1) Filter (if ((pmod(xxhash64(txn_id#4141, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4144) AND isnotnull(event_ts#4142))",
+    "                     :                 +- *(1) ColumnarToRow",
+    "                     :                    +- FileScan parquet spark_catalog.default.payments[txn_id#4141,event_ts#4142,payee_vpa#4144,amount#4145] Batched: true, DataFilters: [if ((pmod(xxhash64(txn_id#4141, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4144), isnot..., Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#4148 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#4148, 200), ENSURE_REQUIREMENTS, [plan_id=5563]",
+    "                                 +- *(2) Filter (isnotnull(vpa#4148) AND isnotnull(valid_from#4152))",
+    "                                    +- *(2) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.profiles[vpa#4148,version#4149,name#4150,kyc_level#4151,valid_from#4152,valid_to#4153] Batched: true, DataFilters: [isnotnull(vpa#4148), isnotnull(valid_from#4152)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,kyc_level:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 120.0,
+     "median_task": 2.43,
+     "longest_task": 35.1,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 2646.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 725.3,
+     "spill_mb": 159.5,
+     "gc_seconds": 0.8
+    },
+    {
+     "tasks": 35,
+     "seconds": 96.9,
+     "median_task": 2.89,
+     "longest_task": 3.78,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2108.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 2.1
+    },
+    {
+     "tasks": 5,
+     "seconds": 14.3,
+     "median_task": 3.16,
+     "longest_task": 3.67,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 537.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.4
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.02,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    }
+   ]
+  },
+  {
+   "variant": "50%: Spark splits it",
+   "group": "50% to one merchant",
+   "settings": {
+    "spark.sql.adaptive.skewJoin.enabled": "True"
+   },
+   "query": "SELECT p.txn_id, p.amount, v.version, v.name, v.kyc_level\n        FROM (SELECT txn_id, event_ts, amount,\n        if(pmod(xxhash64(txn_id, 'hot'), 100) < 50, 'm00000000@okaxis', payee_vpa) AS payee\n        FROM payments) p JOIN profiles v ON p.payee = v.vpa AND p.event_ts >= v.valid_from AND (v.valid_to IS NULL OR p.event_ts < v.valid_to)",
+   "median": 54.25,
+   "fastest": 52.88,
+   "slowest": 61.11,
+   "times": [
+    52.88,
+    54.25,
+    61.11
+   ],
+   "rows": 100000000,
+   "fingerprint": "3184574663794937092",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#4316, amount#4320, version#4324, name#4325, kyc_level#4326, 42))], output=[rows#4314L, fingerprint#4315L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=5927]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#4316, amount#4320, version#4324, name#4325, kyc_level#4326, 42))], output=[count#4483L, bit_xor#4484L])",
+    "               +- *(5) Project [txn_id#4316, amount#4320, version#4324, name#4325, kyc_level#4326]",
+    "                  +- *(5) SortMergeJoin(skew=true) [payee#4313], [vpa#4323], Inner, ((event_ts#4317 >= valid_from#4327) AND (isnull(valid_to#4328) OR (event_ts#4317 < valid_to#4328)))",
+    "                     :- *(3) Sort [payee#4313 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced and skewed",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee#4313, 200), ENSURE_REQUIREMENTS, [plan_id=5785]",
+    "                     :           +- *(1) Project [txn_id#4316, event_ts#4317, amount#4320, if ((pmod(xxhash64(txn_id#4316, hot, 42), 100) < 50)) m00000000@okaxis else payee_vpa#4319 AS payee#4313]",
+    "                     :              +- *(1) Filter (if ((pmod(xxhash64(txn_id#4316, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4319) AND isnotnull(event_ts#4317))",
+    "                     :                 +- *(1) ColumnarToRow",
+    "                     :                    +- FileScan parquet spark_catalog.default.payments[txn_id#4316,event_ts#4317,payee_vpa#4319,amount#4320] Batched: true, DataFilters: [if ((pmod(xxhash64(txn_id#4316, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4319), isnot..., Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#4323 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#4323, 200), ENSURE_REQUIREMENTS, [plan_id=5804]",
+    "                                 +- *(2) Filter (isnotnull(vpa#4323) AND isnotnull(valid_from#4327))",
+    "                                    +- *(2) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.profiles[vpa#4323,version#4324,name#4325,kyc_level#4326,valid_from#4327,valid_to#4328] Batched: true, DataFilters: [isnotnull(vpa#4323), isnotnull(valid_from#4327)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,kyc_level:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 116.9,
+     "median_task": 2.38,
+     "longest_task": 3.06,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 2686.4,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 68.4,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.0
+    },
+    {
+     "tasks": 5,
+     "seconds": 17.0,
+     "median_task": 3.64,
+     "longest_task": 4.31,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 537.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.5
+    },
+    {
+     "tasks": 35,
+     "seconds": 96.1,
+     "median_task": 2.83,
+     "longest_task": 3.86,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2108.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 2.4
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.02,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "50%: salt the hot key",
+   "group": "50% to one merchant",
+   "settings": {
+    "spark.sql.adaptive.skewJoin.enabled": "False"
+   },
+   "query": "SELECT p.txn_id, p.amount, v.version, v.name, v.kyc_level\n        FROM (SELECT *, if(payee = 'm00000000@okaxis', int(pmod(xxhash64(txn_id), 16)), 0) AS salt\n              FROM (SELECT txn_id, event_ts, amount,\n        if(pmod(xxhash64(txn_id, 'hot'), 100) < 50, 'm00000000@okaxis', payee_vpa) AS payee\n        FROM payments)) p\n        JOIN (SELECT *, explode(if(vpa = 'm00000000@okaxis', sequence(0, 15), array(0))) AS salt\n              FROM profiles) v\n        ON p.payee = v.vpa AND p.salt = v.salt AND p.event_ts >= v.valid_from AND (v.valid_to IS NULL OR p.event_ts < v.valid_to)",
+   "median": 58.96,
+   "fastest": 56.32,
+   "slowest": 61.02,
+   "times": [
+    56.32,
+    58.96,
+    61.02
+   ],
+   "rows": 100000000,
+   "fingerprint": "3184574663794937092",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#4494, amount#4498, version#4502, name#4503, kyc_level#4504, 42))], output=[rows#4492L, fingerprint#4493L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=6189]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#4494, amount#4498, version#4502, name#4503, kyc_level#4504, 42))], output=[count#4662L, bit_xor#4663L])",
+    "               +- *(5) Project [txn_id#4494, amount#4498, version#4502, name#4503, kyc_level#4504]",
+    "                  +- *(5) SortMergeJoin [payee#4489, salt#4490], [vpa#4501, salt#4509], Inner, ((event_ts#4495 >= valid_from#4505) AND (isnull(valid_to#4506) OR (event_ts#4495 < valid_to#4506)))",
+    "                     :- *(3) Sort [payee#4489 ASC NULLS FIRST, salt#4490 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee#4489, salt#4490, 200), ENSURE_REQUIREMENTS, [plan_id=6072]",
+    "                     :           +- *(1) Project [txn_id#4494, event_ts#4495, amount#4498, payee#4489, if ((payee#4489 = m00000000@okaxis)) cast(pmod(xxhash64(txn_id#4494, 42), 16) as int) else 0 AS salt#4490]",
+    "                     :              +- *(1) Project [txn_id#4494, event_ts#4495, amount#4498, if ((pmod(xxhash64(txn_id#4494, hot, 42), 100) < 50)) m00000000@okaxis else payee_vpa#4497 AS payee#4489]",
+    "                     :                 +- *(1) Filter ((if ((pmod(xxhash64(txn_id#4494, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4497) AND if (if ((pmod(xxhash64(txn_id#4494, hot, 42), 100) < 50)) true else (payee_vpa#4497 = m00000000@okaxis)) isnotnull(cast(pmod(xxhash64(txn_id#4494, 42), 16) as int)) else true) AND isnotnull(event_ts#4495))",
+    "                     :                    +- *(1) ColumnarToRow",
+    "                     :                       +- FileScan parquet spark_catalog.default.payments[txn_id#4494,event_ts#4495,payee_vpa#4497,amount#4498] Batched: true, DataFilters: [if ((pmod(xxhash64(txn_id#4494, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4497), if (i..., Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#4501 ASC NULLS FIRST, salt#4509 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#4501, salt#4509, 200), ENSURE_REQUIREMENTS, [plan_id=6095]",
+    "                                 +- *(2) Generate explode(if ((vpa#4501 = m00000000@okaxis)) org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b else [0]), [vpa#4501, version#4502, name#4503, kyc_level#4504, valid_from#4505, valid_to#4506], false, [salt#4509]",
+    "                                    +- *(2) Filter (isnotnull(vpa#4501) AND isnotnull(valid_from#4505))",
+    "                                       +- *(2) ColumnarToRow",
+    "                                          +- FileScan parquet spark_catalog.default.profiles[vpa#4501,version#4502,name#4503,kyc_level#4504,valid_from#4505,valid_to#4506] Batched: true, DataFilters: [isnotnull(vpa#4501), isnotnull(valid_from#4505)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,kyc_level:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 53,
+     "seconds": 114.8,
+     "median_task": 2.37,
+     "longest_task": 5.85,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 2879.5,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 124.6,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.2
+    },
+    {
+     "tasks": 35,
+     "seconds": 96.5,
+     "median_task": 2.85,
+     "longest_task": 3.45,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2335.7,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 2.0
+    },
+    {
+     "tasks": 5,
+     "seconds": 16.6,
+     "median_task": 3.6,
+     "longest_task": 4.28,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 543.8,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.5
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.02,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "50%: salt every key",
+   "group": "50% to one merchant",
+   "settings": {
+    "spark.sql.adaptive.skewJoin.enabled": "False"
+   },
+   "query": "SELECT p.txn_id, p.amount, v.version, v.name, v.kyc_level\n        FROM (SELECT *, if(true, int(pmod(xxhash64(txn_id), 16)), 0) AS salt\n              FROM (SELECT txn_id, event_ts, amount,\n        if(pmod(xxhash64(txn_id, 'hot'), 100) < 50, 'm00000000@okaxis', payee_vpa) AS payee\n        FROM payments)) p\n        JOIN (SELECT *, explode(if(true, sequence(0, 15), array(0))) AS salt\n              FROM profiles) v\n        ON p.payee = v.vpa AND p.salt = v.salt AND p.event_ts >= v.valid_from AND (v.valid_to IS NULL OR p.event_ts < v.valid_to)",
+   "median": 126.29,
+   "fastest": 119.28,
+   "slowest": 130.65,
+   "times": [
+    119.28,
+    126.29,
+    130.65
+   ],
+   "rows": 100000000,
+   "fingerprint": "3184574663794937092",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#4672, amount#4676, version#4680, name#4681, kyc_level#4682, 42))], output=[rows#4670L, fingerprint#4671L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=6433]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#4672, amount#4676, version#4680, name#4681, kyc_level#4682, 42))], output=[count#4840L, bit_xor#4841L])",
+    "               +- *(5) Project [txn_id#4672, amount#4676, version#4680, name#4681, kyc_level#4682]",
+    "                  +- *(5) SortMergeJoin [payee#4667, salt#4668], [vpa#4679, salt#4687], Inner, ((event_ts#4673 >= valid_from#4683) AND (isnull(valid_to#4684) OR (event_ts#4673 < valid_to#4684)))",
+    "                     :- *(3) Sort [payee#4667 ASC NULLS FIRST, salt#4668 ASC NULLS FIRST], false, 0",
+    "                     :  +- ShuffleQueryStage 0",
+    "                     :     +- Exchange hashpartitioning(payee#4667, salt#4668, 200), ENSURE_REQUIREMENTS, [plan_id=6326]",
+    "                     :        +- *(1) Project [txn_id#4672, event_ts#4673, amount#4676, if ((pmod(xxhash64(txn_id#4672, hot, 42), 100) < 50)) m00000000@okaxis else payee_vpa#4675 AS payee#4667, cast(pmod(xxhash64(txn_id#4672, 42), 16) as int) AS salt#4668]",
+    "                     :           +- *(1) Filter ((if ((pmod(xxhash64(txn_id#4672, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4675) AND isnotnull(cast(pmod(xxhash64(txn_id#4672, 42), 16) as int))) AND isnotnull(event_ts#4673))",
+    "                     :              +- *(1) ColumnarToRow",
+    "                     :                 +- FileScan parquet spark_catalog.default.payments[txn_id#4672,event_ts#4673,payee_vpa#4675,amount#4676] Batched: true, DataFilters: [if ((pmod(xxhash64(txn_id#4672, hot, 42), 100) < 50)) true else isnotnull(payee_vpa#4675), isnot..., Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#4679 ASC NULLS FIRST, salt#4687 ASC NULLS FIRST], false, 0",
+    "                        +- ShuffleQueryStage 1",
+    "                           +- Exchange hashpartitioning(vpa#4679, salt#4687, 200), ENSURE_REQUIREMENTS, [plan_id=6347]",
+    "                              +- *(2) Generate explode(org.apache.spark.sql.catalyst.expressions.UnsafeArrayData@f1dd012b), [vpa#4679, version#4680, name#4681, kyc_level#4682, valid_from#4683, valid_to#4684], false, [salt#4687]",
+    "                                 +- *(2) Filter (isnotnull(vpa#4679) AND isnotnull(valid_from#4683))",
+    "                                    +- *(2) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.profiles[vpa#4679,version#4680,name#4681,kyc_level#4682,valid_from#4683,valid_to#4684] Batched: true, DataFilters: [isnotnull(vpa#4679), isnotnull(valid_from#4683)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,kyc_level:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.02,
+     "longest_task": 0.02,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 200,
+     "seconds": 227.2,
+     "median_task": 0.93,
+     "longest_task": 6.69,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 11490.8,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 167.4,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.5
+    },
+    {
+     "tasks": 35,
+     "seconds": 105.1,
+     "median_task": 3.18,
+     "longest_task": 3.66,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2543.1,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 2.3
+    },
+    {
+     "tasks": 5,
+     "seconds": 177.0,
+     "median_task": 40.58,
+     "longest_task": 42.63,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 8947.7,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 2.5
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  }
+ ]
+}

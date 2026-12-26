@@ -1,0 +1,549 @@
+{
+ "experiment": "joins",
+ "payments": 100000000,
+ "runs": 3,
+ "spark": "4.3.0",
+ "cores": 4,
+ "memory": "8g",
+ "machine": "x86_64",
+ "variants": [
+  {
+   "variant": "small table: sort-merge",
+   "group": "small table",
+   "settings": {},
+   "query": "SELECT /*+ MERGE(m) */ p.txn_id, p.amount, m.category\n        FROM payments p LEFT JOIN merchants m ON p.payee_vpa = m.vpa",
+   "median": 58.06,
+   "fastest": 54.46,
+   "slowest": 64.75,
+   "times": [
+    54.46,
+    64.75,
+    58.06
+   ],
+   "rows": 100000000,
+   "fingerprint": "8403078299082671945",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#3669, amount#3673, category#3677, 42))], output=[rows#3667L, fingerprint#3668L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3497]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#3669, amount#3673, category#3677, 42))], output=[count#3844L, bit_xor#3845L])",
+    "               +- *(5) Project [txn_id#3669, amount#3673, category#3677]",
+    "                  +- *(5) SortMergeJoin [payee_vpa#3672], [vpa#3676], LeftOuter",
+    "                     :- *(3) Sort [payee_vpa#3672 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee_vpa#3672, 200), ENSURE_REQUIREMENTS, [plan_id=3390]",
+    "                     :           +- *(1) ColumnarToRow",
+    "                     :              +- FileScan parquet spark_catalog.default.payments[txn_id#3669,payee_vpa#3672,amount#3673] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#3676 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#3676, 200), ENSURE_REQUIREMENTS, [plan_id=3405]",
+    "                                 +- *(2) Filter isnotnull(vpa#3676)",
+    "                                    +- *(2) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.merchants[vpa#3676,category#3677] Batched: true, DataFilters: [isnotnull(vpa#3676)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/merchants], PartitionFilters: [], PushedFilters: [IsNotNull(vpa)], ReadSchema: struct<vpa:string,category:string>"
+   ],
+   "read": {
+    "files": 37,
+    "bytes": 4444709109
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 40,
+     "seconds": 141.7,
+     "median_task": 3.47,
+     "longest_task": 4.59,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 2210.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 64.3,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.4
+    },
+    {
+     "tasks": 4,
+     "seconds": 0.4,
+     "median_task": 0.09,
+     "longest_task": 0.09,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 6.2,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 79.9,
+     "median_task": 2.28,
+     "longest_task": 3.31,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2203.7,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.4
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 1.0,
+     "median_task": 0.02,
+     "longest_task": 0.05,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "small table: broadcast",
+   "group": "small table",
+   "settings": {},
+   "query": "SELECT /*+ BROADCAST(m) */ p.txn_id, p.amount, m.category\n        FROM payments p LEFT JOIN merchants m ON p.payee_vpa = m.vpa",
+   "median": 21.05,
+   "fastest": 17.32,
+   "slowest": 21.5,
+   "times": [
+    17.32,
+    21.5,
+    21.05
+   ],
+   "rows": 100000000,
+   "fingerprint": "8403078299082671945",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(3) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#3851, amount#3855, category#3859, 42))], output=[rows#3849L, fingerprint#3850L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3654]",
+    "            +- *(2) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#3851, amount#3855, category#3859, 42))], output=[count#4026L, bit_xor#4027L])",
+    "               +- *(2) Project [txn_id#3851, amount#3855, category#3859]",
+    "                  +- *(2) BroadcastHashJoin [payee_vpa#3854], [vpa#3858], LeftOuter, BuildRight, false, false",
+    "                     :- *(2) ColumnarToRow",
+    "                     :  +- FileScan parquet spark_catalog.default.payments[txn_id#3851,payee_vpa#3854,amount#3855] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- BroadcastQueryStage 0",
+    "                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3605]",
+    "                           +- *(1) Filter isnotnull(vpa#3858)",
+    "                              +- *(1) ColumnarToRow",
+    "                                 +- FileScan parquet spark_catalog.default.merchants[vpa#3858,category#3859] Batched: true, DataFilters: [isnotnull(vpa#3858)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/merchants], PartitionFilters: [], PushedFilters: [IsNotNull(vpa)], ReadSchema: struct<vpa:string,category:string>"
+   ],
+   "read": {
+    "files": 37,
+    "bytes": 4444709109
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 73.4,
+     "median_task": 2.13,
+     "longest_task": 3.13,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 1.1
+    },
+    {
+     "tasks": 4,
+     "seconds": 0.2,
+     "median_task": 0.04,
+     "longest_task": 0.04,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.8,
+     "median_task": 0.01,
+     "longest_task": 0.04,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    }
+   ]
+  },
+  {
+   "variant": "large table: sort-merge",
+   "group": "large table",
+   "settings": {},
+   "query": "SELECT /*+ MERGE(m) */ p.txn_id, p.amount, m.version, m.name\n        FROM payments p JOIN profiles m ON p.payee_vpa = m.vpa\n        AND p.event_ts >= m.valid_from AND (m.valid_to IS NULL OR p.event_ts < m.valid_to)",
+   "median": 64.18,
+   "fastest": 59.61,
+   "slowest": 64.8,
+   "times": [
+    59.61,
+    64.18,
+    64.8
+   ],
+   "rows": 100000000,
+   "fingerprint": "716202804319568389",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 3",
+    "   +- *(6) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#4033, amount#4037, version#4041, name#4042, 42))], output=[rows#4031L, fingerprint#4032L])",
+    "      +- ShuffleQueryStage 2",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3880]",
+    "            +- *(5) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#4033, amount#4037, version#4041, name#4042, 42))], output=[count#4200L, bit_xor#4201L])",
+    "               +- *(5) Project [txn_id#4033, amount#4037, version#4041, name#4042]",
+    "                  +- *(5) SortMergeJoin [payee_vpa#4036], [vpa#4040], Inner, ((event_ts#4034 >= valid_from#4044) AND (isnull(valid_to#4045) OR (event_ts#4034 < valid_to#4045)))",
+    "                     :- *(3) Sort [payee_vpa#4036 ASC NULLS FIRST], false, 0",
+    "                     :  +- AQEShuffleRead coalesced",
+    "                     :     +- ShuffleQueryStage 0",
+    "                     :        +- Exchange hashpartitioning(payee_vpa#4036, 200), ENSURE_REQUIREMENTS, [plan_id=3771]",
+    "                     :           +- *(1) Filter (isnotnull(payee_vpa#4036) AND isnotnull(event_ts#4034))",
+    "                     :              +- *(1) ColumnarToRow",
+    "                     :                 +- FileScan parquet spark_catalog.default.payments[txn_id#4033,event_ts#4034,payee_vpa#4036,amount#4037] Batched: true, DataFilters: [isnotnull(payee_vpa#4036), isnotnull(event_ts#4034)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(payee_vpa), IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- *(4) Sort [vpa#4040 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 1",
+    "                              +- Exchange hashpartitioning(vpa#4040, 200), ENSURE_REQUIREMENTS, [plan_id=3788]",
+    "                                 +- *(2) Filter (isnotnull(vpa#4040) AND isnotnull(valid_from#4044))",
+    "                                    +- *(2) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.profiles[vpa#4040,version#4041,name#4042,valid_from#4044,valid_to#4045] Batched: true, DataFilters: [isnotnull(vpa#4040), isnotnull(valid_from#4044)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 67,
+     "seconds": 141.2,
+     "median_task": 2.06,
+     "longest_task": 2.64,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 3343.5,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 63.6,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.4
+    },
+    {
+     "tasks": 35,
+     "seconds": 88.6,
+     "median_task": 2.56,
+     "longest_task": 3.81,
+     "input_mb": 2.9,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 2801.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.7
+    },
+    {
+     "tasks": 5,
+     "seconds": 17.7,
+     "median_task": 4.04,
+     "longest_task": 4.46,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 542.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.2,
+     "median_task": 0.0,
+     "longest_task": 0.03,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "large table: broadcast",
+   "group": "large table",
+   "settings": {},
+   "query": "SELECT /*+ BROADCAST(m) */ p.txn_id, p.amount, m.version, m.name\n        FROM payments p JOIN profiles m ON p.payee_vpa = m.vpa\n        AND p.event_ts >= m.valid_from AND (m.valid_to IS NULL OR p.event_ts < m.valid_to)",
+   "median": 48.51,
+   "fastest": 44.28,
+   "slowest": 51.42,
+   "times": [
+    44.28,
+    51.42,
+    48.51
+   ],
+   "rows": 100000000,
+   "fingerprint": "716202804319568389",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(3) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#3313, amount#3317, version#3321, name#3322, 42))], output=[rows#3311L, fingerprint#3312L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3132]",
+    "            +- *(2) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#3313, amount#3317, version#3321, name#3322, 42))], output=[count#3480L, bit_xor#3481L])",
+    "               +- *(2) Project [txn_id#3313, amount#3317, version#3321, name#3322]",
+    "                  +- *(2) BroadcastHashJoin [payee_vpa#3316], [vpa#3320], Inner, BuildRight, ((event_ts#3314 >= valid_from#3324) AND (isnull(valid_to#3325) OR (event_ts#3314 < valid_to#3325))), false, false",
+    "                     :- *(2) Filter (isnotnull(payee_vpa#3316) AND isnotnull(event_ts#3314))",
+    "                     :  +- *(2) ColumnarToRow",
+    "                     :     +- FileScan parquet spark_catalog.default.payments[txn_id#3313,event_ts#3314,payee_vpa#3316,amount#3317] Batched: true, DataFilters: [isnotnull(payee_vpa#3316), isnotnull(event_ts#3314)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(payee_vpa), IsNotNull(event_ts)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- BroadcastQueryStage 0",
+    "                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3075]",
+    "                           +- *(1) Filter (isnotnull(vpa#3320) AND isnotnull(valid_from#3324))",
+    "                              +- *(1) ColumnarToRow",
+    "                                 +- FileScan parquet spark_catalog.default.profiles[vpa#3320,version#3321,name#3322,valid_from#3324,valid_to#3325] Batched: true, DataFilters: [isnotnull(vpa#3320), isnotnull(valid_from#3324)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/profiles], PartitionFilters: [], PushedFilters: [IsNotNull(vpa), IsNotNull(valid_from)], ReadSchema: struct<vpa:string,version:int,name:string,valid_from:timestamp,valid_to:timestamp>"
+   ],
+   "read": {
+    "files": 41,
+    "bytes": 4875889294
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 133.9,
+     "median_task": 3.99,
+     "longest_task": 4.55,
+     "input_mb": 2.9,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.8
+    },
+    {
+     "tasks": 5,
+     "seconds": 7.6,
+     "median_task": 1.62,
+     "longest_task": 1.92,
+     "input_mb": 0.3,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.6
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    }
+   ]
+  },
+  {
+   "variant": "small table: Spark decides",
+   "group": "small table",
+   "settings": {},
+   "query": "SELECT  p.txn_id, p.amount, m.category\n        FROM payments p LEFT JOIN merchants m ON p.payee_vpa = m.vpa",
+   "median": 18.86,
+   "fastest": 16.77,
+   "slowest": 20.92,
+   "times": [
+    16.77,
+    18.86,
+    20.92
+   ],
+   "rows": 100000000,
+   "fingerprint": "8403078299082671945",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(3) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#3487, amount#3491, category#3495, 42))], output=[rows#3485L, fingerprint#3486L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3282]",
+    "            +- *(2) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#3487, amount#3491, category#3495, 42))], output=[count#3662L, bit_xor#3663L])",
+    "               +- *(2) Project [txn_id#3487, amount#3491, category#3495]",
+    "                  +- *(2) BroadcastHashJoin [payee_vpa#3490], [vpa#3494], LeftOuter, BuildRight, false, false",
+    "                     :- *(2) ColumnarToRow",
+    "                     :  +- FileScan parquet spark_catalog.default.payments[txn_id#3487,payee_vpa#3490,amount#3491] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payee_vpa:string,amount:decimal(12,2)>",
+    "                     +- BroadcastQueryStage 0",
+    "                        +- BroadcastExchange HashedRelationBroadcastMode(List(input[0, string, false]),false), [plan_id=3233]",
+    "                           +- *(1) Filter isnotnull(vpa#3494)",
+    "                              +- *(1) ColumnarToRow",
+    "                                 +- FileScan parquet spark_catalog.default.merchants[vpa#3494,category#3495] Batched: true, DataFilters: [isnotnull(vpa#3494)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/merchants], PartitionFilters: [], PushedFilters: [IsNotNull(vpa)], ReadSchema: struct<vpa:string,category:string>"
+   ],
+   "read": {
+    "files": 37,
+    "bytes": 4444709109
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 74.0,
+     "median_task": 2.2,
+     "longest_task": 2.82,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.8
+    },
+    {
+     "tasks": 4,
+     "seconds": 0.2,
+     "median_task": 0.07,
+     "longest_task": 0.07,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 1.1,
+     "median_task": 0.02,
+     "longest_task": 0.05,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,26 @@
+# Runs every tuning experiment once with little data, to see that they still work and that all
+# variants still return the same. The times mean nothing here.
+name: Benchmarks
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["benchmarks/**", ".github/workflows/benchmarks.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  try:
+    name: Try all experiments
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: docker build -t upi-benchmarks benchmarks
+      - run: |
+          mkdir data results
+          docker run --rm -v "$PWD/benchmarks:/benchmarks:ro" -v "$PWD/data:/data" \
+            -v "$PWD/results:/results" upi-benchmarks \
+            run.py all --rows 200000 --runs 1 --results /results

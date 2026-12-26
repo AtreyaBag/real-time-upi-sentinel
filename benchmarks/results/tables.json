@@ -1,0 +1,37 @@
+{
+ "payments": {
+  "seconds": 187.4,
+  "files": 33,
+  "mb": 4442
+ },
+ "profiles": {
+  "seconds": 20.0,
+  "files": 8,
+  "mb": 434
+ },
+ "merchants": {
+  "seconds": 2.0,
+  "files": 4,
+  "mb": 3
+ },
+ "payments_small_files": {
+  "seconds": 306.8,
+  "files": 20033,
+  "mb": 4508
+ },
+ "payments_compacted": {
+  "seconds": 122.7,
+  "files": 44,
+  "mb": 4430
+ },
+ "payments_by_day": {
+  "seconds": 93.0,
+  "files": 85,
+  "mb": 4442
+ },
+ "payments_clustered": {
+  "seconds": 273.5,
+  "files": 42,
+  "mb": 2831
+ }
+}
