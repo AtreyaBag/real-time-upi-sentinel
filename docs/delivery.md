@@ -23,7 +23,9 @@ Each step runs only if the one before it succeeded. Why it is built like this:
 | `prod` has no required reviewer in GitHub | Before prod |
 
 - Dev and prod can be deployed only by the account `upi-sentinel-deploy`. For anybody else,
-  `bundle validate` and `bundle deploy` stop with an error.
+  `bundle validate`, `bundle deploy` and the other bundle commands stop with an error. Admins can still
+  start a job there, from the Jobs page or with `databricks jobs run-now <job id>`. It then runs as the
+  deploy account.
 - Only one deploy uses Databricks at a time, because Free Edition runs one pipeline at a time.
 - The payments that are loaded are those of the day before, from the simulator. A second deploy on the
   same day adds nothing, because the simulator writes the same payments again and repeats are left out.
