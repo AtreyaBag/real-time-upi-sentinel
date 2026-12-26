@@ -9,8 +9,8 @@ One dashboard for each target, deployed with everything else from
 | Data quality | What was received, stored, rejected and left out as a repeat, and why? | `ops` views on bronze and silver |
 | Cost | What does it use each day, and what would that cost? | `system.billing` |
 
-Every check in the project (silver, fraud, gold, masks and the dashboard's own figures) stores its result
-in `ops.check_results`, so a failed check can be seen without opening a log.
+Every check in the project (silver, fraud, gold, masks, review queue and the dashboard's own figures)
+stores its result in `ops.check_results`, so a failed check can be seen without opening a log.
 
 ## Are the numbers right?
 
@@ -40,3 +40,4 @@ result of each check was shown. Now only the checks of each suite's last run cou
 - Databricks fills its cost and run tables some hours late (4 hours when measured). Checks and data
   quality are up to date after each refresh.
 - Nothing sends an alert. A failed job shows up on the dashboard and in the jobs list.
+- All times are in UTC.

@@ -14,7 +14,7 @@ from psycopg import sql
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from . import governance
+from . import checks, governance
 from .config import Layout
 
 CONTENT = [
@@ -251,6 +251,7 @@ def main(argv: list[str] | None = None) -> None:
         set_up(connection, app_role(args.app))
         print(f"INFO  {collect(spark, layout, connection)} new decisions copied to the lakehouse")
         print(f"INFO  alerts published: {publish(content(spark.table(details)), connection)}")
-        if found := problems(spark, layout, connection):
-            raise SystemExit(f"FAIL  {'; '.join(found)}")
-    print("PASS  the queue and the lakehouse agree")
+        found = problems(spark, layout, connection)
+    agreement = {"the queue and the lakehouse agree": f"SELECT {len(found)}"}
+    if checks.run(spark, layout, "review", agreement):
+        raise SystemExit("; ".join(found))
