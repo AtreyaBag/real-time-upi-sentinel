@@ -68,3 +68,7 @@ def test_the_deploy_asks_for_the_scopes_that_its_secret_was_made_with():
     assert asked == re.findall(r"^\| `([a-z-]+)` \|", SETUP, re.MULTILINE)
     # It can make tokens with any scope, so having it is the same as having them all
     assert "authentication" not in asked
+
+
+def test_that_fails_on_purpose():
+    raise AssertionError("Shows that a failing test blocks the deploy")
