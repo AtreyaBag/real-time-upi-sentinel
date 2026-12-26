@@ -81,10 +81,27 @@ Evidence: [The review app](review-app.md).
 
 ## Phase 6: governance, delivery and monitoring
 
-- [ ] A user without access sees masked personal data in every table that holds it.
-- [ ] A change merged to `main` reaches dev, then prod, through CI only.
-- [ ] A failing test or validation blocks the deploy.
+Masking
+
+- [ ] A user without access sees masked personal data in every table and view that holds it, and the
+      same number of rows as everybody else.
+- [ ] That user cannot get around a mask: not with a filter, an older version, the raw files, an
+      internal table, or by changing the mask.
+- [ ] A new column with personal data is found, and access stops until it is masked.
+- [ ] A mask is never stored as data, because the pipeline refuses to run without access.
+
+Delivery
+
+- [ ] A change merged to `main` reaches dev, then prod, through GitHub only, and prod waits for an
+      approval.
+- [ ] A failing test or validation blocks the deploy, and so does a failing check in dev.
+- [ ] Deploys run under an account of their own. Nobody else can deploy dev or prod by accident.
+- [ ] Prod runs from end to end: payments, scores, alerts, summaries, masks and the review queue.
+
+Monitoring
+
 - [ ] The dashboard shows cost, pipeline health and data quality, and its numbers match the tables.
+- [ ] A failed run and a failed check are visible on it.
 
 ## Phase 7: Spark tuning
 

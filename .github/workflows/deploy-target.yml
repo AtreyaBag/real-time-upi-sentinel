@@ -35,9 +35,10 @@ jobs:
       # An app that is created while its database is off can never connect to it
       - name: Switch on the review database
         run: |
-          was_off=$(databricks postgres get-endpoint "$DATABASE" -o json | jq '.status.disabled // false')
-          echo "WAS_OFF=$was_off" >> "$GITHUB_ENV"
-          databricks postgres update-endpoint "$DATABASE" spec.disabled --json '{"spec": {"disabled": false}}' > /dev/null
+          state=$(databricks postgres get-endpoint "$DATABASE" -o json)
+          echo "WAS_OFF=$(jq '.status.disabled // false' <<< "$state")" >> "$GITHUB_ENV"
+          databricks postgres update-endpoint "$DATABASE" spec.disabled \
+            --json '{"spec": {"disabled": false}}' > /dev/null
 
       - name: Deploy
         run: databricks bundle deploy -t "$TARGET"
@@ -60,4 +61,6 @@ jobs:
       # Awake it uses quota for 24 hours. Leave it on if somebody was using it.
       - name: Switch the database off again
         if: always() && env.WAS_OFF == 'true'
-        run: databricks postgres update-endpoint "$DATABASE" spec.disabled --json '{"spec": {"disabled": true}}' > /dev/null
+        run: |
+          databricks postgres update-endpoint "$DATABASE" spec.disabled \
+            --json '{"spec": {"disabled": true}}' > /dev/null
