@@ -146,3 +146,55 @@ def test_widgets_fill_the_page_without_overlap():
 def test_no_query_names_a_catalog():
     """The same file is used in every target."""
     assert not any("upi_sentinel" in sql for sql in SQL.values())
+
+
+def test_a_run_is_shown_once_with_its_last_result(spark):
+    """The timeline has a row for each hour of a run, and for each attempt."""
+    start = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) - timedelta(hours=3)
+
+    def at(minutes):
+        return start + timedelta(minutes=minutes)
+
+    timeline = "id STRING, run STRING, start TIMESTAMP, end TIMESTAMP, state STRING"
+    rows = [
+        ("job", "past an hour", at(0), at(60), None),
+        ("job", "past an hour", at(60), at(70), "SUCCEEDED"),
+        ("job", "tried twice", at(80), at(93), "ERROR"),
+        ("job", "tried twice", at(80), at(99), "SUCCEEDED"),
+        ("job", "failed", at(100), at(105), "TIMED_OUT"),
+        ("job", "going on", at(110), at(111), None),
+        ("other", "of another target", at(0), at(1), "FAILED"),
+    ]
+    times = "start AS period_start_time", "end AS period_end_time", "state AS result_state"
+    jobs = spark.createDataFrame(rows, timeline)
+    updates = spark.createDataFrame([("pipe", "stopped", at(0), at(5), "CANCELED")], timeline)
+    names = [
+        ("job", "upi-sentinel-old-name-dev", at(-9)),
+        ("job", "upi-sentinel-refresh-lakehouse-dev", at(0)),
+        ("other", "upi-sentinel-refresh-lakehouse-test", at(0)),
+        ("pipe", "upi-sentinel-lakehouse-dev", at(0)),
+    ]
+    names = spark.createDataFrame(names, "id STRING, name STRING, change_time TIMESTAMP")
+    query = SQL["runs"]
+    for table, frame in {
+        "system.lakeflow.job_run_timeline": jobs.selectExpr("id job_id", "run run_id", *times),
+        "system.lakeflow.pipeline_update_timeline": updates.selectExpr(
+            "id pipeline_id", "run update_id", *times
+        ),
+        "system.lakeflow.jobs": names.where("id <> 'pipe'").withColumnRenamed("id", "job_id"),
+        "system.lakeflow.pipelines": names.where("id = 'pipe'").withColumnRenamed(
+            "id", "pipeline_id"
+        ),
+        "CROSS JOIN deployment": spark.sql("SELECT 'dev' AS target"),
+    }.items():
+        view = "local_" + table.split()[-1].split(".")[-1]
+        frame.createOrReplaceTempView(view)
+        query = query.replace(table, f"CROSS JOIN {view}" if "CROSS" in table else view)
+    shown = {r.run_id: (r.name, r.result, r.minutes, r.failed) for r in spark.sql(query).collect()}
+    assert shown == {
+        "past an hour": ("refresh-lakehouse", "Succeeded", 70, 0),
+        "tried twice": ("refresh-lakehouse", "Succeeded", 19, 0),
+        "failed": ("refresh-lakehouse", "Failed", 5, 1),
+        "going on": ("refresh-lakehouse", "Running", 1, 0),
+        "stopped": ("lakehouse", "Cancelled", 5, 0),
+    }
