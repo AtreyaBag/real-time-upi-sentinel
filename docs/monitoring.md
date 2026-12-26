@@ -17,7 +17,7 @@ in `ops.check_results`, so a failed check can be seen without opening a log.
 - After every refresh, `govern` counts received, rejected and repeated payments again from the tables,
   in another way, and fails if the views show something else.
 - The `dashboard_test` job runs the dashboard's own queries and compares 14 figures with the tables,
-  including DBUs, list price, runs and failed runs. All 14 matched on 26 December 2026.
+  including DBUs, list price, runs and failed runs. On 26 December 2026 all 14 matched in test, dev and prod.
 
 The first comparison found two mistakes. A run that was tried again has two results in the timeline, and
 its minutes overlap. It is now shown once, with its last result, from start to end.

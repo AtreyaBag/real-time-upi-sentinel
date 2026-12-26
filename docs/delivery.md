@@ -36,6 +36,10 @@ through on 26 December 2026:
 | AI summaries for new alerts: accepted, rejected | 46, 5 | 53, 3 |
 | Failed checks | 0 | 0 |
 
+The [second one](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51926794254), on the
+same day, loaded the same payments again. Neither target got a payment or an alert more, and nothing was
+deleted or created.
+
 Trying to get something past it:
 
 | Attempt | What happened |

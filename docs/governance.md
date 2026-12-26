@@ -68,6 +68,8 @@ What the tests found on the way:
 
 ## Limits
 
+- The full test runs in the test target only. Dev and prod get the same code, and every refresh checks
+  their tags and scans their data, but nobody has read them as an analyst.
 - A mask keeps a little of each value. The data is hidden, not anonymous.
 - The scan finds addresses and long numbers. It would not notice a name in a new column.
 - Adding somebody to a group, or removing them, took 3 to 4 minutes to work.
