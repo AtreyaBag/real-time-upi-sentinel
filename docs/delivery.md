@@ -22,6 +22,31 @@ Each step runs only if the one before it succeeded. Why it is built like this:
 | Nobody approves | Before prod |
 | GitHub would let another branch than `main` deploy, or prod without a reviewer | Before that target is deployed |
 
+## Results
+
+The [first deploy](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51905476288) went
+through on 26 December 2026:
+
+| | Dev | Prod |
+|---|---|---|
+| Time | 17 minutes | 19 minutes |
+| Resources created, changed, deleted | 2, 7, 0 | 16, 0, 0 |
+| Payments, each stored once | 371,353 | 11,983 |
+| Alerts, all sent to the review app | 3,000 | 75 |
+| AI summaries for new alerts: accepted, rejected | 46, 5 | 53, 3 |
+| Failed checks | 0 | 0 |
+
+Trying to get something past it:
+
+| Attempt | What happened |
+|---|---|
+| A failing test | [Dev and prod were skipped](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51906586215) |
+| A deploy from another branch than `main` | [GitHub refused it](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51908868408) before it could read the secret |
+| A misspelled setting, an unknown variable | `bundle validate --strict` fails, and nothing is deployed (tried locally) |
+| The owner creates a table in dev | `PERMISSION_DENIED` |
+
+## Good to know
+
 - Dev and prod can be deployed only by the account `upi-sentinel-deploy`. For anybody else,
   `bundle validate`, `bundle deploy` and the other bundle commands stop with an error. Admins can still
   start a job there, from the Jobs page or with `databricks jobs run-now <job id>`. It then runs as the

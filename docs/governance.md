@@ -50,6 +50,9 @@ passed:
 | Reading an older version of a masked table | Refused |
 | Removing a tag or a policy, changing a mask, granting access, deleting data | Refused |
 
+A table that is new stays closed to analysts until the next refresh has scanned and tagged it, because
+they get each table by name.
+
 A view follows the rights of whoever reads it, not those of its owner, so views need no masks of their
 own.
 
