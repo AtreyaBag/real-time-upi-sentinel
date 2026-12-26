@@ -81,7 +81,7 @@ for kind, timeline, names, key, run in (
     compare(
         f"{kind} runs, longest in minutes",
         shown("max(minutes)", f"kind = '{kind}'", "runs"),
-        f"""SELECT max(timestampdiff(SECOND, start, end)) / 60
+        f"""SELECT max(timestampdiff(MICROSECOND, start, end)) / 60000000
             FROM (SELECT min(period_start_time) AS start, max(period_end_time) AS end
                   {ours} GROUP BY {run})""",
     )

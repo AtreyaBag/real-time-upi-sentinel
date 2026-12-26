@@ -44,7 +44,9 @@ def tables(schemas):
 
 
 def personal(table):
-    """The personal columns of a table with their type."""
+    """The personal columns of a table with their type. In ops, ``name`` is the name of a check."""
+    if table[0] == "ops":
+        return {}
     return {
         field.name: field.dataType.simpleString()
         for field in spark.table(layout.table(*table)).schema
@@ -142,6 +144,7 @@ def verify():
                 for word in ("PERMISSION", "INSUFFICIENT", "NOT_FOUND", "UNAUTHORIZED", "denied")
             )
             outcome = "refused" if denied else text[:300]
+            print(f"INFO  {action}: {text[:100]}")
         expect(f"may {action}", outcome, "refused")
     # Older versions would show the values without a mask, if they could be read
     try:
