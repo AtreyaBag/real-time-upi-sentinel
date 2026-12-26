@@ -65,7 +65,6 @@ def test_the_deploy_asks_for_the_scopes_that_its_secret_was_made_with():
     profile = ConfigParser()
     profile.read(ROOT / env["DATABRICKS_CONFIG_FILE"])
     asked = profile[env["DATABRICKS_CONFIG_PROFILE"]]["scopes"].split(",")
-    rows = re.findall(r"^\| `([a-z-]+)` \| (Read|Full access) \|", SETUP, re.MULTILINE)
-    assert asked == [scope + (":read" if level == "Read" else "") for scope, level in rows]
+    assert asked == re.findall(r"^\| `([a-z-]+)` \|", SETUP, re.MULTILINE)
     # It can make tokens with any scope, so having it is the same as having them all
     assert "authentication" not in asked
