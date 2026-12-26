@@ -42,7 +42,13 @@
       "name": "usage",
       "displayName": "Usage in the last 30 days",
       "queryLines": [
-        "SELECT u.usage_date AS day, initcap(replace(u.billing_origin_product, '_', ' ')) AS product,\n",
+        "SELECT u.usage_date AS day,\n",
+        "       CASE WHEN u.billing_origin_product = 'SQL' THEN 'SQL warehouse'\n",
+        "            WHEN u.billing_origin_product = 'DLT' THEN 'Pipelines'\n",
+        "            WHEN u.billing_origin_product = 'JOBS' THEN 'Jobs'\n",
+        "            WHEN u.billing_origin_product IN ('MODEL_SERVING', 'AI_GATEWAY') THEN 'AI models'\n",
+        "            WHEN u.billing_origin_product IN ('LAKEBASE', 'DATABASE') THEN 'Lakebase'\n",
+        "            ELSE 'Other' END AS product,\n",
         "       sum(IF(u.usage_unit = 'DBU', u.usage_quantity, 0)) AS dbus,\n",
         "       sum(u.usage_quantity * p.pricing.default) AS list_price\n",
         "FROM system.billing.usage u\n",
@@ -1068,7 +1074,7 @@
               "encodings": {
                 "value": {
                   "fieldName": "sum(list_price)",
-                  "displayName": "List price, last 30 days",
+                  "displayName": "List price in USD, last 30 days",
                   "format": {
                     "type": "number-currency",
                     "decimalPlaces": {
@@ -1081,7 +1087,7 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "List price, last 30 days"
+                "title": "List price in USD, last 30 days"
               }
             }
           },
@@ -1189,7 +1195,33 @@
                   "fieldName": "product",
                   "displayName": "Product",
                   "scale": {
-                    "type": "categorical"
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "SQL warehouse",
+                        "color": "#2F6FBB"
+                      },
+                      {
+                        "value": "Pipelines",
+                        "color": "#E69F00"
+                      },
+                      {
+                        "value": "AI models",
+                        "color": "#CC79A7"
+                      },
+                      {
+                        "value": "Jobs",
+                        "color": "#1B9E77"
+                      },
+                      {
+                        "value": "Lakebase",
+                        "color": "#56B4E9"
+                      },
+                      {
+                        "value": "Other",
+                        "color": "#8A8F98"
+                      }
+                    ]
                   }
                 }
               },
