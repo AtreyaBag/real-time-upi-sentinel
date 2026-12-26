@@ -147,6 +147,19 @@ def test_a_long_number_in_an_id_is_fine_but_an_address_is_not(spark):
     assert spark.sql(query).first()[0] == 1
 
 
+def test_a_long_number_in_the_name_of_a_column_is_fine(spark):
+    frame = spark.createDataFrame([("x",)], "field_1044340144794317 STRING")
+    frame.write.mode("overwrite").saveAsTable("spark_catalog.ops.scanned")
+    columns = [column("field_1044340144794317")]
+    assert spark.sql(governance.scan(LAYOUT, ("ops", "scanned"), columns)).first()[0] == 0
+
+
+def test_tables_that_the_pipeline_keeps_for_itself_stay_closed():
+    assert governance.is_internal("__materialization_mat_1_alerts_1")
+    assert governance.is_internal("event_log_dc0f8923_c3fd_49a3_90ef_0d3997ee8a55")
+    assert not governance.is_internal("alerts")
+
+
 class Catalog:
     """Runs plain queries on local Spark and records statements that only Databricks knows."""
 

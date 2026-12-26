@@ -88,8 +88,11 @@ class Column:
 
 
 def is_internal(table: str) -> bool:
-    """Tables that the pipeline keeps for itself. Nobody is granted access to them."""
-    return table.startswith("__")
+    """Tables that the pipeline keeps for itself. Nobody is granted access to them.
+
+    Its event log holds the email address of whoever started an update.
+    """
+    return table.startswith(("__", "event_log_"))
 
 
 def mask_statements(layout: Layout) -> list[str]:
@@ -140,7 +143,8 @@ def scan(layout: Layout, table: tuple[str, str], columns: list[Column]) -> str:
     for c in columns:
         is_id = c.name.endswith(("_id", "_source_file"))
         for pattern in [ADDRESS_PATTERN] if is_id else [ADDRESS_PATTERN, NUMBER_PATTERN]:
-            found.append(f"count_if(to_json(struct(`{c.name}`)) RLIKE r'{pattern}')")
+            # An array, because the text of a struct would include the name of the column
+            found.append(f"count_if(to_json(array(`{c.name}`)) RLIKE r'{pattern}')")
     return f"SELECT {' + '.join(found)} FROM {layout.table(*table)}"
 
 
