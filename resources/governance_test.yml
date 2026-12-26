@@ -1,0 +1,81 @@
+# Only in the test target. Shows that masks hold for somebody without access, and that the
+# dashboard is right.
+targets:
+  test:
+    # The account without access must be able to read the files that its job runs
+    permissions:
+      - level: CAN_MANAGE
+        user_name: ${workspace.current_user.userName}
+      - level: CAN_VIEW
+        service_principal_name: ${var.no_access}
+    resources:
+      jobs:
+        masking_test:
+          name: upi-sentinel-masking-test-${bundle.target}
+          description: Compares what an analyst sees with what is really in the tables
+          performance_target: STANDARD
+          max_concurrent_runs: 1
+          tags:
+            project: upi-sentinel
+          environments: &environments
+            - environment_key: default
+              spec:
+                environment_version: "5"
+                dependencies:
+                  - ../dist/*.whl
+          tasks:
+            - task_key: prepare
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/masking.py
+                parameters: ["${var.catalog}", prepare]
+            - task_key: verify
+              depends_on:
+                - task_key: prepare
+              run_job_task:
+                job_id: ${resources.jobs.masking_as_analyst.id}
+        masking_as_analyst:
+          name: upi-sentinel-masking-as-analyst-${bundle.target}
+          description: The part of the masking test that runs without access to personal data
+          run_as:
+            service_principal_name: ${var.no_access}
+          performance_target: STANDARD
+          max_concurrent_runs: 1
+          tags:
+            project: upi-sentinel
+          environments: *environments
+          tasks:
+            - task_key: verify
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/masking.py
+                parameters: ["${var.catalog}", verify]
+        dashboard_test:
+          name: upi-sentinel-dashboard-test-${bundle.target}
+          description: Compares the figures on a dashboard with the tables behind them
+          performance_target: STANDARD
+          max_concurrent_runs: 1
+          tags:
+            project: upi-sentinel
+          parameters:
+            # Any target's dashboard, for example dev's
+            - name: catalog
+              default: ${var.catalog}
+            - name: target
+              default: ${bundle.target}
+          environments: *environments
+          tasks:
+            - task_key: compare
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              spark_python_task:
+                python_file: ../tests/databricks/dashboard.py
+                parameters:
+                  - "{{job.parameters.catalog}}"
+                  - "{{job.parameters.target}}"
+                  - ${workspace.file_path}/dashboards/monitoring.lvdash.json

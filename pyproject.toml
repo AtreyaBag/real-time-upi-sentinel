@@ -17,6 +17,8 @@ review_summaries = "upi_sentinel.review:main"
 train_model = "upi_sentinel.training:main"
 sync_review = "upi_sentinel.review_queue:main"
 measure_latency = "upi_sentinel.latency:main"
+govern = "upi_sentinel.governance:main"
+promote_model = "upi_sentinel.promotion:main"
 
 [dependency-groups]
 dev = [

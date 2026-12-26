@@ -2,7 +2,7 @@ resources:
   jobs:
     refresh_lakehouse:
       name: upi-sentinel-refresh-lakehouse-${bundle.target}
-      description: Loads new files into bronze and silver, scores payments, summarises alerts, and checks it all
+      description: Loads new files into bronze and silver, scores payments, summarises alerts, checks it all and masks personal data
       performance_target: STANDARD
       max_concurrent_runs: 1
       tags:
@@ -62,6 +62,22 @@ resources:
             entry_point: check_gold
             parameters:
               - --catalog=${var.catalog}
+        # Last, so that it covers every table and stores the results of the checks before it
+        - task_key: govern
+          depends_on:
+            - task_key: check
+            - task_key: check_fraud
+            - task_key: check_gold
+          run_if: ALL_DONE
+          environment_key: default
+          max_retries: 0
+          disable_auto_optimization: true
+          python_wheel_task:
+            package_name: upi_sentinel
+            entry_point: govern
+            parameters:
+              - --catalog=${var.catalog}
+              - --target=${bundle.target}
       environments:
         - environment_key: default
           spec:

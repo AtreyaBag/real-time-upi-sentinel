@@ -666,12 +666,12 @@ def test_the_check_finds_personal_data_in_a_prompt(spark, lake):
     silver, own = gold_checks.tables(LAYOUT)
     check = {name: gold_checks.summary_checks(silver, own)[name]}
     attempt(spark, lambda p: (good_answer(p), None), limit=1)
-    assert checks.run(spark, check) == {}
+    assert checks.run(spark, LAYOUT, "gold", check) == {}
     clean = spark.table("gold.alert_summaries").collect()
     for text in ("Verma", "+91-0000000001", "SIM12", "c1@bank", "dev grocery"):
         rows = [tuple((r.asDict() | {"prompt": f"{r.prompt} {text}"}).values()) for r in clean]
         lake("gold.alert_summaries", spark.createDataFrame(rows, summaries.SCHEMA))
-        assert checks.run(spark, check) == {name: 1}, text
+        assert checks.run(spark, LAYOUT, "gold", check) == {name: 1}, text
 
 
 def test_a_query_that_fails_as_a_whole_becomes_errors(spark):

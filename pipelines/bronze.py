@@ -3,10 +3,12 @@
 from pyspark import pipelines as dp
 from pyspark.sql import functions as F
 
+from upi_sentinel import governance
 from upi_sentinel.config import Layout
 from upi_sentinel.feeds import FEEDS, Feed
 
 layout = Layout(spark.conf.get("upi.catalog"))
+governance.require_reader(spark)
 
 
 def ingest(feed: Feed) -> None:

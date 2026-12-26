@@ -14,6 +14,7 @@ from psycopg import sql
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from . import governance
 from .config import Layout
 
 CONTENT = [
@@ -42,16 +43,6 @@ DECISIONS = (
 )
 
 
-def masked(vpa: str) -> str:
-    """The SQL that hides most of a UPI address: ``ravi.k@okbank`` becomes ``ra***@okbank``.
-
-    A one-letter or two-letter name is hidden completely.
-    """
-    name = f"substring_index({vpa}, '@', 1)"
-    shown = f"IF(length({name}) > 2, left({name}, 2), '')"
-    return f"concat({shown}, '***@', substring_index({vpa}, '@', -1))"
-
-
 def content(details: DataFrame) -> DataFrame:
     """What the app shows for each alert. ``content_key`` changes when any of it does."""
     rows = details.withColumns(
@@ -59,8 +50,8 @@ def content(details: DataFrame) -> DataFrame:
             # As text with its offset, so that no time zone setting on the way can shift it
             "event_ts": F.date_format("event_ts", "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX"),
             "txn_status": F.col("status"),
-            "payer": F.expr(masked("payer_vpa")),
-            "payee": F.expr(masked("payee_vpa")),
+            "payer": F.expr(governance.address("payer_vpa")),
+            "payee": F.expr(governance.address("payee_vpa")),
             "payee_id": F.coalesce("payee_merchant_id", "payee_customer_id"),
         }
     ).select(CONTENT)

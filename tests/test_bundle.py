@@ -31,3 +31,11 @@ def test_landing_path_in_code_matches_the_deployed_volume():
     volume = STORAGE["volumes"]["landing"]
     expected = f"/Volumes/cat/{STORAGE['schemas']['bronze']['name']}/{volume['name']}"
     assert Layout("cat").landing_path == expected
+
+
+def test_only_the_deploy_account_can_deploy_dev_and_prod():
+    """The bundle refuses anybody else, because an app must run as the account that deploys it."""
+    for name in ("dev", "prod"):
+        target = BUNDLE["targets"][name]
+        assert target["run_as"] == {"service_principal_name": "${var.deployer}"}
+        assert target["workspace"]["root_path"].startswith("/Workspace/Users/${var.deployer}/")

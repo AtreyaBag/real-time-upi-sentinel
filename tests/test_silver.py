@@ -6,10 +6,12 @@ import pytest
 from pyspark.sql import functions as F
 
 from upi_sentinel import checks, transforms
+from upi_sentinel.config import Layout
 from upi_sentinel.feeds import CUSTOMERS, FEEDS, MERCHANTS, PAYMENTS
 from upi_sentinel.simulator.delivery import Window, run
 from upi_sentinel.simulator.world import Config, World
 
+LAYOUT = Layout("spark_catalog")
 ARRIVED = datetime(2026, 12, 1, 12, tzinfo=UTC)
 
 PAYMENT = {
@@ -334,7 +336,7 @@ def failed_checks(spark, **replaced):
     bronze_name = replaced.get("bronze", "bronze_payments")
     queries = checks.table_checks(bronze_name, silver)
     queries |= checks.manifest_checks("manifests", bronze_name, silver)
-    return set(checks.run(spark, queries))
+    return set(checks.run(spark, LAYOUT, "silver", queries))
 
 
 def test_simulated_day_reconciles_exactly(spark, lakehouse):

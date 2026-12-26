@@ -12,6 +12,10 @@ resources:
       catalog_name: ${var.catalog}
       name: gold
       comment: Alerts, fraud KPIs, merchant risk and customer 360
+    ops:
+      catalog_name: ${var.catalog}
+      name: ops
+      comment: Masks for personal data, results of checks, and the views behind the dashboard
 
   volumes:
     landing:

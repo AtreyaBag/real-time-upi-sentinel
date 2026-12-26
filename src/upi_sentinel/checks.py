@@ -4,6 +4,7 @@ Each check is a query that returns the number of problems, so 0 means it passed.
 """
 
 import argparse
+from datetime import UTC, datetime
 
 from pyspark.errors import AnalysisException
 from pyspark.sql import SparkSession
@@ -11,6 +12,8 @@ from pyspark.sql import SparkSession
 from .config import Layout
 from .feeds import CUSTOMERS, MERCHANTS
 
+RESULTS = "check_results"
+RESULTS_SCHEMA = "suite STRING, name STRING, problems BIGINT, checked_at TIMESTAMP"
 TABLES = ["payments", "payments_quarantine", "payments_enriched", "customers", "merchants"]
 
 
@@ -72,15 +75,20 @@ def manifest_checks(manifests: str, bronze: str, silver: dict[str, str]) -> dict
     }
 
 
-def run(spark: SparkSession, checks: dict[str, str]) -> dict[str, int]:
-    """Print one line for each check and return the failed ones with their problem counts."""
-    failed = {}
+def run(spark: SparkSession, layout: Layout, suite: str, checks: dict[str, str]) -> dict[str, int]:
+    """Print one line for each check and return the failed ones with their problem counts.
+
+    All results are kept in ``ops.check_results``, for the monitoring dashboard.
+    """
+    results = {}
     for name, query in checks.items():
-        problems = spark.sql(query).first()[0]
+        problems = results[name] = int(spark.sql(query).first()[0])
         print(f"{'PASS' if problems == 0 else 'FAIL'}  {name}" + f" ({problems})" * bool(problems))
-        if problems:
-            failed[name] = problems
-    return failed
+    table, now = layout.table("ops", RESULTS), datetime.now(UTC)
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {table} ({RESULTS_SCHEMA})")
+    rows = [(suite, name, problems, now) for name, problems in results.items()]
+    spark.createDataFrame(rows, RESULTS_SCHEMA).write.mode("append").saveAsTable(table)
+    return {name: problems for name, problems in results.items() if problems}
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -98,5 +106,5 @@ def main(argv: list[str] | None = None) -> None:
         checks |= manifest_checks("manifests", bronze, silver)
     except AnalysisException:
         print("SKIP  no simulator manifests in the landing volume")
-    if failed := run(spark, checks):
+    if failed := run(spark, layout, "silver", checks):
         raise SystemExit(f"{len(failed)} checks failed: {', '.join(failed)}")

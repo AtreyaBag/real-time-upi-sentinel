@@ -90,5 +90,5 @@ def main(argv: list[str] | None = None) -> None:
         total = spark.read.table(features).count()
         print(f"INFO  {total} payments compared, differences from late arrivals: {found}")
         queries["streamed features equal batch features"] = f"SELECT {unexplained}"
-    if failed := checks.run(spark, queries):
+    if failed := checks.run(spark, layout, "fraud", queries):
         raise SystemExit(f"{len(failed)} checks failed: {', '.join(failed)}")

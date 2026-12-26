@@ -1,0 +1,33 @@
+# Every change on main is tested, deployed to dev and tried out there. Then it waits for an approval,
+# and goes to prod in the same way. Each job starts only if the one before it succeeded.
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/ci.yml
+
+  dev:
+    name: Deploy to dev
+    needs: test
+    uses: ./.github/workflows/deploy-target.yml
+    with:
+      target: dev
+    secrets: inherit
+
+  prod:
+    name: Deploy to prod
+    needs: dev
+    uses: ./.github/workflows/deploy-target.yml
+    with:
+      target: prod  # The GitHub environment `prod` asks for an approval first
+    secrets: inherit

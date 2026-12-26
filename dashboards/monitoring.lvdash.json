@@ -1,0 +1,1270 @@
+{
+  "datasets": [
+    {
+      "name": "runs",
+      "displayName": "Runs in the last 30 days",
+      "queryLines": [
+        "WITH parts AS (\n",
+        "  SELECT 'Job' AS kind, job_id AS id, run_id, period_start_time, period_end_time, result_state\n",
+        "  FROM system.lakeflow.job_run_timeline\n",
+        "  WHERE period_start_time >= current_date() - INTERVAL 30 DAYS\n",
+        "  UNION ALL\n",
+        "  SELECT 'Pipeline', pipeline_id, update_id, period_start_time, period_end_time, result_state\n",
+        "  FROM system.lakeflow.pipeline_update_timeline\n",
+        "  WHERE period_start_time >= current_date() - INTERVAL 30 DAYS\n",
+        "),\n",
+        "names AS (\n",
+        "  SELECT job_id AS id, max_by(name, change_time) AS name FROM system.lakeflow.jobs GROUP BY job_id\n",
+        "  UNION ALL\n",
+        "  SELECT pipeline_id, max_by(name, change_time) FROM system.lakeflow.pipelines GROUP BY pipeline_id\n",
+        "),\n",
+        "runs AS (\n",
+        "  SELECT kind, regexp_extract(name, '^upi-sentinel-(.*)-[a-z]+$', 1) AS name, run_id,\n",
+        "         min(period_start_time) AS started_at,\n",
+        "         sum(unix_timestamp(period_end_time) - unix_timestamp(period_start_time)) / 60 AS minutes,\n",
+        "         max_by(result_state, period_end_time) FILTER (WHERE result_state IS NOT NULL) AS state\n",
+        "  FROM parts JOIN names USING (id) CROSS JOIN deployment\n",
+        "  WHERE name LIKE concat('upi-sentinel-%-', target)\n",
+        "  GROUP BY ALL\n",
+        ")\n",
+        "SELECT *, int(result = 'Failed') AS failed,\n",
+        "       first_value(result) OVER (PARTITION BY kind, name ORDER BY started_at DESC) AS last_result\n",
+        "FROM (\n",
+        "  SELECT kind, name, run_id, started_at, minutes,\n",
+        "         CASE WHEN state IN ('SUCCEEDED', 'COMPLETED') THEN 'Succeeded'\n",
+        "              WHEN state IS NULL THEN 'Running'\n",
+        "              WHEN state IN ('CANCELLED', 'CANCELED', 'SKIPPED') THEN 'Cancelled'\n",
+        "              ELSE 'Failed' END AS result\n",
+        "  FROM runs)\n"
+      ]
+    },
+    {
+      "name": "usage",
+      "displayName": "Usage in the last 30 days",
+      "queryLines": [
+        "SELECT u.usage_date AS day, initcap(replace(u.billing_origin_product, '_', ' ')) AS product,\n",
+        "       sum(IF(u.usage_unit = 'DBU', u.usage_quantity, 0)) AS dbus,\n",
+        "       sum(u.usage_quantity * p.pricing.default) AS list_price\n",
+        "FROM system.billing.usage u\n",
+        "LEFT JOIN system.billing.list_prices p\n",
+        "  ON p.sku_name = u.sku_name AND p.cloud = u.cloud AND p.usage_unit = u.usage_unit\n",
+        " AND u.usage_end_time >= p.price_start_time\n",
+        " AND (p.price_end_time IS NULL OR u.usage_end_time < p.price_end_time)\n",
+        "WHERE u.usage_date >= current_date() - INTERVAL 30 DAYS\n",
+        "GROUP BY ALL\n",
+        "ORDER BY day\n"
+      ]
+    },
+    {
+      "name": "feeds",
+      "displayName": "Received and rejected rows",
+      "queryLines": [
+        "SELECT feed, day, received - rejected AS rows, 'Accepted' AS outcome FROM feed_quality\n",
+        "UNION ALL\n",
+        "SELECT feed, day, rejected, 'Rejected' FROM feed_quality\n"
+      ]
+    },
+    {
+      "name": "rules",
+      "displayName": "Rejected rows by rule",
+      "queryLines": [
+        "SELECT feed, replace(rule, '_', ' ') AS rule, sum(rows) AS rows\n",
+        "FROM rejected_rows\n",
+        "GROUP BY ALL\n",
+        "ORDER BY rows DESC\n"
+      ]
+    },
+    {
+      "name": "totals",
+      "displayName": "Payments since the start",
+      "queryLines": [
+        "SELECT received, rejected, repeats, payments, rejected / nullif(received, 0) AS rejected_share,\n",
+        "       newest_payment, last_arrival,\n",
+        "       timestampdiff(MINUTE, last_arrival, current_timestamp()) / 60 AS hours_since_arrival\n",
+        "FROM payment_totals\n"
+      ]
+    },
+    {
+      "name": "checks",
+      "displayName": "Latest result of each check",
+      "queryLines": [
+        "SELECT suite, name, problems, checked_at, IF(problems = 0, 'Passed', 'Failed') AS result,\n",
+        "       int(problems > 0) AS failed\n",
+        "FROM latest_checks\n",
+        "ORDER BY failed DESC, suite, name\n"
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "name": "health",
+      "displayName": "Health",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "health-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Is the pipeline healthy?\n",
+                "\n",
+                "Runs of the last 30 days. Databricks adds a run to these tables some hours after it ends."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "health-arrival",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "max(hours_since_arrival)",
+                      "expression": "MAX(`hours_since_arrival`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "max(hours_since_arrival)",
+                  "displayName": "Since the last payment arrived",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  },
+                  "formatTemplate": "{{ @formatted }} hours"
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Since the last payment arrived"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "health-runs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "runs",
+                  "fields": [
+                    {
+                      "name": "countdistinct(run_id)",
+                      "expression": "COUNT(DISTINCT `run_id`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "countdistinct(run_id)",
+                  "displayName": "Runs",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Runs"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "health-failed",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "runs",
+                  "fields": [
+                    {
+                      "name": "sum(failed)",
+                      "expression": "SUM(`failed`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(failed)",
+                  "displayName": "Failed runs",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Failed runs"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "health-checks",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "checks",
+                  "fields": [
+                    {
+                      "name": "sum(failed)",
+                      "expression": "SUM(`failed`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(failed)",
+                  "displayName": "Checks failing now",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Checks failing now"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "health-daily",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "runs",
+                  "fields": [
+                    {
+                      "name": "daily(started_at)",
+                      "expression": "DATE_TRUNC(\"DAY\", `started_at`)"
+                    },
+                    {
+                      "name": "countdistinct(run_id)",
+                      "expression": "COUNT(DISTINCT `run_id`)"
+                    },
+                    {
+                      "name": "result",
+                      "expression": "`result`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(started_at)",
+                  "displayName": "Day",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "countdistinct(run_id)",
+                  "displayName": "Runs",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "result",
+                  "displayName": "Result",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Succeeded",
+                        "color": "#1B9E77"
+                      },
+                      {
+                        "value": "Failed",
+                        "color": "#D1495B"
+                      },
+                      {
+                        "value": "Cancelled",
+                        "color": "#8A8F98"
+                      },
+                      {
+                        "value": "Running",
+                        "color": "#2F6FBB"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Runs each day"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 12,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "health-jobs",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "runs",
+                  "fields": [
+                    {
+                      "name": "name",
+                      "expression": "`name`"
+                    },
+                    {
+                      "name": "kind",
+                      "expression": "`kind`"
+                    },
+                    {
+                      "name": "last_result",
+                      "expression": "`last_result`"
+                    },
+                    {
+                      "name": "max(started_at)",
+                      "expression": "MAX(`started_at`)"
+                    },
+                    {
+                      "name": "countdistinct(run_id)",
+                      "expression": "COUNT(DISTINCT `run_id`)"
+                    },
+                    {
+                      "name": "sum(failed)",
+                      "expression": "SUM(`failed`)"
+                    },
+                    {
+                      "name": "avg(minutes)",
+                      "expression": "AVG(`minutes`)"
+                    },
+                    {
+                      "name": "max(minutes)",
+                      "expression": "MAX(`minutes`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "name",
+                    "displayName": "Name"
+                  },
+                  {
+                    "fieldName": "kind",
+                    "displayName": "Kind"
+                  },
+                  {
+                    "fieldName": "last_result",
+                    "displayName": "Last result",
+                    "style": {
+                      "type": "basic",
+                      "rules": [
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "Failed"
+                            },
+                            "operator": "="
+                          },
+                          "backgroundColor": {
+                            "hex": "#D1495B"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "fieldName": "max(started_at)",
+                    "displayName": "Last started"
+                  },
+                  {
+                    "fieldName": "countdistinct(run_id)",
+                    "displayName": "Runs",
+                    "format": {
+                      "type": "number-plain",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "sum(failed)",
+                    "displayName": "Failed",
+                    "format": {
+                      "type": "number-plain",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "avg(minutes)",
+                    "displayName": "Average minutes",
+                    "format": {
+                      "type": "number-plain",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "max(minutes)",
+                    "displayName": "Longest minutes",
+                    "format": {
+                      "type": "number-plain",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Jobs and pipelines"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 7
+          }
+        }
+      ]
+    },
+    {
+      "name": "quality",
+      "displayName": "Data quality",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "quality-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## Can the data be trusted?\n",
+                "\n",
+                "Every payment that arrived is either stored once, rejected with a reason, or a repeat of one that is stored."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-received",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "sum(received)",
+                      "expression": "SUM(`received`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(received)",
+                  "displayName": "Payments received",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Payments received"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-stored",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "sum(payments)",
+                      "expression": "SUM(`payments`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(payments)",
+                  "displayName": "Payments stored",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Payments stored"
+              }
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-repeats",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "sum(repeats)",
+                      "expression": "SUM(`repeats`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(repeats)",
+                  "displayName": "Repeats left out",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 0
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Repeats left out"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-rejected",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "totals",
+                  "fields": [
+                    {
+                      "name": "max(rejected_share)",
+                      "expression": "MAX(`rejected_share`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "max(rejected_share)",
+                  "displayName": "Payments rejected",
+                  "format": {
+                    "type": "number-percent",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Payments rejected"
+              }
+            }
+          },
+          "position": {
+            "x": 9,
+            "y": 2,
+            "width": 3,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-daily",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "feeds",
+                  "fields": [
+                    {
+                      "name": "daily(day)",
+                      "expression": "DATE_TRUNC(\"DAY\", `day`)"
+                    },
+                    {
+                      "name": "sum(rows)",
+                      "expression": "SUM(`rows`)"
+                    },
+                    {
+                      "name": "outcome",
+                      "expression": "`outcome`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(day)",
+                  "displayName": "Day",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(rows)",
+                  "displayName": "Rows",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "outcome",
+                  "displayName": "Outcome",
+                  "scale": {
+                    "type": "categorical",
+                    "mappings": [
+                      {
+                        "value": "Accepted",
+                        "color": "#1B9E77"
+                      },
+                      {
+                        "value": "Rejected",
+                        "color": "#D1495B"
+                      }
+                    ]
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Rows by the day they arrived",
+                "showDescription": true,
+                "description": "All three feeds"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-rules",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "rules",
+                  "fields": [
+                    {
+                      "name": "sum(rows)",
+                      "expression": "SUM(`rows`)"
+                    },
+                    {
+                      "name": "rule",
+                      "expression": "`rule`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(rows)",
+                  "displayName": "Rows",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "rule",
+                  "displayName": "Rule",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Why rows were rejected",
+                "showDescription": true,
+                "description": "A row can break several rules"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 5,
+            "width": 6,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-checks",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "checks",
+                  "fields": [
+                    {
+                      "name": "result",
+                      "expression": "`result`"
+                    },
+                    {
+                      "name": "suite",
+                      "expression": "`suite`"
+                    },
+                    {
+                      "name": "name",
+                      "expression": "`name`"
+                    },
+                    {
+                      "name": "problems",
+                      "expression": "`problems`"
+                    },
+                    {
+                      "name": "checked_at",
+                      "expression": "`checked_at`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "table",
+              "encodings": {
+                "columns": [
+                  {
+                    "fieldName": "result",
+                    "displayName": "Result",
+                    "style": {
+                      "type": "basic",
+                      "rules": [
+                        {
+                          "condition": {
+                            "operand": {
+                              "type": "data-value",
+                              "value": "Failed"
+                            },
+                            "operator": "="
+                          },
+                          "backgroundColor": {
+                            "hex": "#D1495B"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "fieldName": "suite",
+                    "displayName": "Suite"
+                  },
+                  {
+                    "fieldName": "name",
+                    "displayName": "Check"
+                  },
+                  {
+                    "fieldName": "problems",
+                    "displayName": "Problems",
+                    "format": {
+                      "type": "number-plain",
+                      "decimalPlaces": {
+                        "type": "max",
+                        "places": 0
+                      }
+                    }
+                  },
+                  {
+                    "fieldName": "checked_at",
+                    "displayName": "Checked at"
+                  }
+                ]
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Latest result of each check",
+                "showDescription": true,
+                "description": "Failed checks come first"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 9
+          }
+        }
+      ]
+    },
+    {
+      "name": "cost",
+      "displayName": "Cost",
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1",
+      "layout": [
+        {
+          "widget": {
+            "name": "cost-title",
+            "multilineTextboxSpec": {
+              "lines": [
+                "## What does it use?\n",
+                "\n",
+                "The whole workspace, because Free Edition has one quota for everything. It is never billed, so the prices show what the same usage would cost at list price."
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 2
+          }
+        },
+        {
+          "widget": {
+            "name": "cost-price",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "usage",
+                  "fields": [
+                    {
+                      "name": "sum(list_price)",
+                      "expression": "SUM(`list_price`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(list_price)",
+                  "displayName": "List price, last 30 days",
+                  "format": {
+                    "type": "number-currency",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 2
+                    },
+                    "currencyCode": "USD"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "List price, last 30 days"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "cost-dbus",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "usage",
+                  "fields": [
+                    {
+                      "name": "sum(dbus)",
+                      "expression": "SUM(`dbus`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 2,
+              "widgetType": "counter",
+              "encodings": {
+                "value": {
+                  "fieldName": "sum(dbus)",
+                  "displayName": "DBUs, last 30 days",
+                  "format": {
+                    "type": "number-plain",
+                    "decimalPlaces": {
+                      "type": "max",
+                      "places": 1
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "DBUs, last 30 days",
+                "showDescription": true,
+                "description": "Databricks units of compute"
+              }
+            }
+          },
+          "position": {
+            "x": 6,
+            "y": 2,
+            "width": 6,
+            "height": 3
+          }
+        },
+        {
+          "widget": {
+            "name": "cost-daily",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "usage",
+                  "fields": [
+                    {
+                      "name": "daily(day)",
+                      "expression": "DATE_TRUNC(\"DAY\", `day`)"
+                    },
+                    {
+                      "name": "sum(dbus)",
+                      "expression": "SUM(`dbus`)"
+                    },
+                    {
+                      "name": "product",
+                      "expression": "`product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(day)",
+                  "displayName": "Day",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(dbus)",
+                  "displayName": "DBUs",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "color": {
+                  "fieldName": "product",
+                  "displayName": "Product",
+                  "scale": {
+                    "type": "categorical"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "DBUs each day"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 5,
+            "width": 7,
+            "height": 7
+          }
+        },
+        {
+          "widget": {
+            "name": "cost-products",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "usage",
+                  "fields": [
+                    {
+                      "name": "sum(list_price)",
+                      "expression": "SUM(`list_price`)"
+                    },
+                    {
+                      "name": "product",
+                      "expression": "`product`"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "sum(list_price)",
+                  "displayName": "List price (USD)",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                },
+                "y": {
+                  "fieldName": "product",
+                  "displayName": "Product",
+                  "scale": {
+                    "type": "categorical",
+                    "sort": {
+                      "by": "x-reversed"
+                    }
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "List price by product"
+              }
+            }
+          },
+          "position": {
+            "x": 7,
+            "y": 5,
+            "width": 5,
+            "height": 7
+          }
+        }
+      ]
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "canvasBackgroundColor": {
+        "light": "#F7F8FA",
+        "dark": "#1F272D"
+      },
+      "widgetBackgroundColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "widgetBorderColor": {
+        "light": "#FFFFFF",
+        "dark": "#11171C"
+      },
+      "fontColor": {
+        "light": "#11171C",
+        "dark": "#E8ECF0"
+      },
+      "selectionColor": {
+        "light": "#2272B4",
+        "dark": "#8ACAFF"
+      },
+      "visualizationColors": [
+        "#2F6FBB",
+        "#E69F00",
+        "#1B9E77",
+        "#CC79A7",
+        "#7A5195",
+        "#56B4E9",
+        "#8A8F98"
+      ],
+      "widgetHeaderAlignment": "LEFT"
+    }
+  }
+}

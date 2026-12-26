@@ -9,9 +9,11 @@ import pytest
 from pyspark.errors import AnalysisException
 
 from upi_sentinel import checks, fraud_checks, fraud_rules, scoring, training
+from upi_sentinel.config import Layout
 from upi_sentinel.features import DAY
 from upi_sentinel.streaming import FEATURES
 
+LAYOUT = Layout("spark_catalog")
 QUIET = dict.fromkeys(FEATURES, 0) | {
     "amount": 100.0,
     "sent_30d": 50,
@@ -316,7 +318,7 @@ def test_score_checks_find_each_problem(spark):
 
     def failures(rows):
         spark.createDataFrame(rows, schema).createOrReplaceTempView("scored")
-        return checks.run(spark, fraud_checks.score_checks("feats", "scored"))
+        return checks.run(spark, LAYOUT, "fraud", fraud_checks.score_checks("feats", "scored"))
 
     assert failures(good) == {}
     assert failures(good[:1]) == {"every payment has one score": 1}
@@ -335,4 +337,6 @@ def test_score_checks_find_each_problem(spark):
 
 def test_check_queries_fail_loudly_when_a_table_is_missing(spark):
     with pytest.raises(AnalysisException):
-        checks.run(spark, fraud_checks.feature_checks("absent_table", "absent_table"))
+        checks.run(
+            spark, LAYOUT, "fraud", fraud_checks.feature_checks("absent_table", "absent_table")
+        )

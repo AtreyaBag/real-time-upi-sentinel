@@ -1,0 +1,10 @@
+resources:
+  dashboards:
+    monitoring:
+      display_name: UPI Sentinel monitoring (${bundle.target})
+      file_path: ../dashboards/monitoring.lvdash.json
+      warehouse_id: ${var.warehouse_id}
+      dataset_catalog: ${var.catalog}
+      dataset_schema: ${resources.schemas.ops.name}
+      # Each viewer's own rights count. Only an account admin sees cost and runs.
+      embed_credentials: false

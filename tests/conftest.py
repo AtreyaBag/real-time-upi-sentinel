@@ -12,7 +12,7 @@ os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"  # Tests never call home
 
 
 @pytest.fixture(scope="session")
-def spark():
+def spark(tmp_path_factory):
     # Spark returns timestamps in the machine's zone, so fix it to get the same results anywhere
     os.environ["TZ"] = "UTC"
     time.tzset()
@@ -28,6 +28,8 @@ def spark():
         )
         .getOrCreate()
     )
+    # Every check stores its result here
+    session.sql(f"CREATE SCHEMA ops LOCATION '{tmp_path_factory.mktemp('ops')}'")
     yield session
     session.stop()
 

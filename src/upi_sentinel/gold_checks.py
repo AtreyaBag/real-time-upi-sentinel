@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> None:
     if spark.catalog.tableExists(gold["alert_summaries"]):
         queries |= summary_checks(silver, gold)
         report(spark, silver, gold)
-    if failed := checks.run(spark, queries):
+    if failed := checks.run(spark, layout, "gold", queries):
         raise SystemExit(f"{len(failed)} checks failed: {', '.join(failed)}")
 
 

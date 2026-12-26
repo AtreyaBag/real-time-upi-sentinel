@@ -58,3 +58,35 @@ resources:
               - ../dist/*.whl
               - lightgbm==4.6.0
               - mlflow-skinny==3.8.1
+
+# Prod does not train. It gets the model that was trained and tested in dev.
+targets:
+  prod:
+    resources:
+      jobs:
+        promote_model:
+          name: upi-sentinel-promote-model-${bundle.target}
+          description: Copies dev's champion model to prod, if prod does not have it yet
+          performance_target: STANDARD
+          max_concurrent_runs: 1
+          tags:
+            project: upi-sentinel
+          tasks:
+            - task_key: promote
+              environment_key: default
+              max_retries: 0
+              disable_auto_optimization: true
+              python_wheel_task:
+                package_name: upi_sentinel
+                entry_point: promote_model
+                parameters:
+                  - --from-catalog=upi_sentinel_dev
+                  - --catalog=${var.catalog}
+          environments:
+            - environment_key: default
+              spec:
+                environment_version: "5"
+                dependencies:
+                  - ../dist/*.whl
+                  - lightgbm==4.6.0
+                  - mlflow-skinny==3.8.1

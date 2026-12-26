@@ -1,0 +1,63 @@
+name: Deploy one target
+
+on:
+  workflow_call:
+    inputs:
+      target:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: ${{ inputs.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: ${{ inputs.target }}
+    concurrency:
+      group: databricks  # One at a time, and a deploy that has started is never cut off
+    env:
+      TARGET: ${{ inputs.target }}
+      DATABRICKS_HOST: ${{ vars.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: 6fd2cd6e-5280-4f7d-b556-932cd21e85e7  # upi-sentinel-deploy. Not a secret.
+      DATABRICKS_CLIENT_SECRET: ${{ secrets.DATABRICKS_CLIENT_SECRET }}
+      DATABASE: projects/upi-sentinel/branches/production/endpoints/primary
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: databricks/setup-cli@v1.32.0
+
+      - name: Validate
+        run: databricks bundle validate --strict -t "$TARGET"
+
+      # An app that is created while its database is off can never connect to it
+      - name: Switch on the review database
+        run: |
+          was_off=$(databricks postgres get-endpoint "$DATABASE" -o json | jq '.status.disabled // false')
+          echo "WAS_OFF=$was_off" >> "$GITHUB_ENV"
+          databricks postgres update-endpoint "$DATABASE" spec.disabled --json '{"spec": {"disabled": false}}' > /dev/null
+
+      - name: Deploy
+        run: databricks bundle deploy -t "$TARGET"
+
+      - name: Bring the tested model to prod
+        if: inputs.target == 'prod'
+        run: databricks bundle run promote_model -t "$TARGET"
+
+      # Yesterday's simulated payments stand in for real traffic. They are the same however often
+      # this runs, so a second deploy on the same day adds nothing.
+      - name: Load a day of payments
+        run: |
+          yesterday=$(date -u -d yesterday +%F)
+          databricks bundle run simulate_payments -t "$TARGET" --params "start=$yesterday,days=1"
+      - name: Refresh and check the lakehouse
+        run: databricks bundle run refresh_lakehouse -t "$TARGET"
+      - name: Send the alerts to the review app
+        run: databricks bundle run sync_review -t "$TARGET"
+
+      # Awake it uses quota for 24 hours. Leave it on if somebody was using it.
+      - name: Switch the database off again
+        if: always() && env.WAS_OFF == 'true'
+        run: databricks postgres update-endpoint "$DATABASE" spec.disabled --json '{"spec": {"disabled": true}}' > /dev/null
