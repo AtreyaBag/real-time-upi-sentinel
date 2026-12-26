@@ -290,7 +290,11 @@ def test_the_app_starts_and_recovers_without_a_database(server, queue):
             for answer in (get(client, "/api/alerts"), decide(client)):
                 assert (answer.status_code, answer.json()["kind"]) == (500, "unavailable")
             server.start()
-            assert len(get(client, "/api/alerts").json()) == 1
+            # The pool waits a little longer after each failure, and this client gives up after 1 s
+            deadline = time.monotonic() + 15
+            while (answer := get(client, "/api/alerts")).status_code != 200:
+                assert time.monotonic() < deadline, answer.json()
+            assert len(answer.json()) == 1
     finally:
         if not server.running():
             server.start()
