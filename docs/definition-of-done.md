@@ -108,10 +108,12 @@ Evidence: [Who sees what](governance.md), [From a change to prod](delivery.md) a
 
 ## Phase 7: Spark tuning
 
-- [ ] Each experiment changes one thing, runs at least three times and reports the median and spread.
-- [ ] Results are identical before and after each change.
-- [ ] Each speed-up is explained with evidence from the query plan or Spark UI.
-- [ ] Experiments that did not help are reported too.
+- [x] Each experiment changes one thing, runs at least three times and reports the median and spread.
+- [x] Results are identical before and after each change.
+- [x] Each speed-up is explained with evidence from the query plan or Spark UI.
+- [x] Experiments that did not help are reported too.
+
+Evidence: [Spark tuning](tuning.md).
 
 ## Phase 8: presentation
 

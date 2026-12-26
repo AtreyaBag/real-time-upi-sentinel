@@ -190,7 +190,8 @@ match.
 - **Clustering by customer** puts each customer into one file, so 41 of 42 are skipped. But then every
   file holds every day, and none can be skipped for a question about one day.
 - **Clustering by both** is a compromise: neither question is the fastest, and neither is slow.
-- **Partitioning by day** skipped no more files than the table as loaded.
+- **Partitioning by day** skipped no more files than the table as loaded, although its query also names
+  the partition.
 - When everything is read, the layout makes no difference beyond the noise.
 
 The project's own payment tables are clustered by time, which fits questions about days. If analysts

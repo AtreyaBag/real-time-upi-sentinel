@@ -51,7 +51,7 @@ Why each one works, and what did not help: [Spark tuning](docs/tuning.md).
 | 4 | `ai_query` alert summaries and gold tables | Done |
 | 5 | Lakebase and the analyst review app | Done |
 | 6 | Data masking, CI/CD deploys, monitoring dashboard | Done |
-| 7 | Spark tuning benchmarks on open-source Spark | Not started |
+| 7 | Spark tuning benchmarks on open-source Spark | Done |
 | 8 | Architecture diagram, performance report, demo | Not started |
 
 ## Planned data flow
