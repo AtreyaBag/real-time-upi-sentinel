@@ -59,9 +59,7 @@
       "name": "feeds",
       "displayName": "Received and rejected rows",
       "queryLines": [
-        "SELECT feed, day, received - rejected AS rows, 'Accepted' AS outcome FROM feed_quality\n",
-        "UNION ALL\n",
-        "SELECT feed, day, rejected, 'Rejected' FROM feed_quality\n"
+        "SELECT feed, day, received, rejected FROM feed_quality\n"
       ]
     },
     {
@@ -474,7 +472,7 @@
                   },
                   {
                     "fieldName": "max(started_at)",
-                    "displayName": "Last started"
+                    "displayName": "Last started (UTC)"
                   },
                   {
                     "fieldName": "countdistinct(run_id)",
@@ -763,12 +761,8 @@
                       "expression": "DATE_TRUNC(\"DAY\", `day`)"
                     },
                     {
-                      "name": "sum(rows)",
-                      "expression": "SUM(`rows`)"
-                    },
-                    {
-                      "name": "outcome",
-                      "expression": "`outcome`"
+                      "name": "sum(received)",
+                      "expression": "SUM(`received`)"
                     }
                   ],
                   "disaggregated": false
@@ -787,27 +781,10 @@
                   }
                 },
                 "y": {
-                  "fieldName": "sum(rows)",
+                  "fieldName": "sum(received)",
                   "displayName": "Rows",
                   "scale": {
                     "type": "quantitative"
-                  }
-                },
-                "color": {
-                  "fieldName": "outcome",
-                  "displayName": "Outcome",
-                  "scale": {
-                    "type": "categorical",
-                    "mappings": [
-                      {
-                        "value": "Accepted",
-                        "color": "#1B9E77"
-                      },
-                      {
-                        "value": "Rejected",
-                        "color": "#D1495B"
-                      }
-                    ]
                   }
                 }
               },
@@ -815,14 +792,70 @@
                 "showTitle": true,
                 "title": "Rows by the day they arrived",
                 "showDescription": true,
-                "description": "All three feeds"
+                "description": "Customers, merchants and payments"
               }
             }
           },
           "position": {
             "x": 0,
             "y": 5,
-            "width": 6,
+            "width": 4,
+            "height": 6
+          }
+        },
+        {
+          "widget": {
+            "name": "quality-rejected-daily",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "feeds",
+                  "fields": [
+                    {
+                      "name": "daily(day)",
+                      "expression": "DATE_TRUNC(\"DAY\", `day`)"
+                    },
+                    {
+                      "name": "sum(rejected)",
+                      "expression": "SUM(`rejected`)"
+                    }
+                  ],
+                  "disaggregated": false
+                }
+              }
+            ],
+            "spec": {
+              "version": 3,
+              "widgetType": "bar",
+              "encodings": {
+                "x": {
+                  "fieldName": "daily(day)",
+                  "displayName": "Day",
+                  "scale": {
+                    "type": "temporal"
+                  }
+                },
+                "y": {
+                  "fieldName": "sum(rejected)",
+                  "displayName": "Rows",
+                  "scale": {
+                    "type": "quantitative"
+                  }
+                }
+              },
+              "frame": {
+                "showTitle": true,
+                "title": "Rejected rows by day",
+                "showDescription": true,
+                "description": "Too few to see beside all rows"
+              }
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 5,
+            "width": 4,
             "height": 6
           }
         },
@@ -872,16 +905,16 @@
               },
               "frame": {
                 "showTitle": true,
-                "title": "Why rows were rejected",
+                "title": "Rules that rejected rows broke",
                 "showDescription": true,
-                "description": "A row can break several rules"
+                "description": "A missing value breaks every rule that needs it"
               }
             }
           },
           "position": {
-            "x": 6,
+            "x": 8,
             "y": 5,
-            "width": 6,
+            "width": 4,
             "height": 6
           }
         },
@@ -966,7 +999,7 @@
                   },
                   {
                     "fieldName": "checked_at",
-                    "displayName": "Checked at"
+                    "displayName": "Checked at (UTC)"
                   }
                 ]
               },

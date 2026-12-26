@@ -72,9 +72,9 @@ def test_dashboard_figures_match_the_tables(spark, lake):
     assert totals.rejected_share == pytest.approx(3 / 7)
     rules = {(r.feed, r.rule): r.rows for r in dataset(spark, "rules")}
     assert rules == {("payments", "valid amount"): 3, ("payments", "has txn id"): 2}
-    rows = {(r.feed, r.day.day, r.outcome): r.rows for r in dataset(spark, "feeds")}
-    assert rows["payments", 1, "Accepted"] == 2 and rows["payments", 2, "Rejected"] == 2
-    assert rows["customers", 1, "Rejected"] == 0
+    rows = {(r.feed, r.day.day): (r.received, r.rejected) for r in dataset(spark, "feeds")}
+    assert (rows["payments", 1], rows["payments", 2]) == ((3, 1), (4, 2))
+    assert rows["customers", 1] == (1, 0)
     worst, *_ = shown = dataset(spark, "checks")
     # Only the latest run of a suite counts, and a failed check comes first
     assert (worst.name, worst.problems, worst.result) == ("broken", 7, "Failed")
