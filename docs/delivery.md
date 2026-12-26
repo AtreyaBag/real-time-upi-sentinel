@@ -53,6 +53,8 @@ Trying to get something past it:
   start a job there, from the Jobs page or with `databricks jobs run-now <job id>`. It then runs as the
   deploy account.
 - Only one deploy uses Databricks at a time, because Free Edition runs one pipeline at a time.
+- While prod waits for its approval, later deploys wait as well, and of those only the newest one runs.
+  Reject prod in GitHub to let the next one through.
 - The payments that are loaded are those of the day before, from the simulator. A second deploy on the
   same day adds nothing, because the simulator writes the same payments again and repeats are left out.
 - Prod never trains. `promote_model` copies the champion of dev with its threshold, once for each
