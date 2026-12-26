@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read  # To look up the rules of the environment
 
 jobs:
   deploy:
@@ -29,8 +30,19 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
       - uses: databricks/setup-cli@v1.32.0
 
+      # GitHub creates a missing environment by itself, but without any rules
+      - name: Make sure that prod needs an approval
+        if: inputs.target == 'prod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/prod" \
+            | jq -e 'any(.protection_rules[]; .type == "required_reviewers")'
+
       - name: Validate
         run: databricks bundle validate --strict -t "$TARGET"
+      - name: Show what will change
+        run: databricks bundle plan -t "$TARGET"
 
       # An app that is created while its database is off can never connect to it
       - name: Switch on the review database
@@ -40,6 +52,7 @@ jobs:
           databricks postgres update-endpoint "$DATABASE" spec.disabled \
             --json '{"spec": {"disabled": false}}' > /dev/null
 
+      # Without --auto-approve this stops if it would delete a schema, a volume or the pipeline
       - name: Deploy
         run: databricks bundle deploy -t "$TARGET"
 

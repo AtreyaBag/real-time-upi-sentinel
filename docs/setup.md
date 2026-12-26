@@ -32,7 +32,7 @@ databricks postgres create-project upi-sentinel -p upi-sentinel \
 databricks postgres list-roles projects/upi-sentinel/branches/production -p upi-sentinel
 ```
 
-The bundle needs the full `name` of your own role from the second command:
+The bundle needs the full `name` of your own role from the second command, for the `test` target:
 
 ```bash
 export BUNDLE_VAR_postgres_role=projects/upi-sentinel/branches/production/roles/<your role>
@@ -47,29 +47,62 @@ databricks postgres update-endpoint \
   --json '{"spec": {"disabled": false}}' -p upi-sentinel
 ```
 
-## 4. Validate and deploy to dev
+The GitHub workflow does this by itself.
 
-```bash
-databricks bundle validate --strict -t dev -p upi-sentinel
-databricks bundle deploy -t dev -p upi-sentinel
-```
+## 4. Create the accounts, groups and the tag
 
-## 5. Check that `ai_query` works
+Free Edition has no account console, so this is done with the CLI, as a workspace admin.
 
-```bash
-databricks experimental aitools tools query --file probes/ai_query.sql -p upi-sentinel
-```
-
-## 6. Let CI validate the bundle (optional)
-
-Validation logs in to the workspace, so the CI job is skipped until these are set on the GitHub
-repository:
-
-| Kind | Name | Value |
+| What | Name | Rights |
 |---|---|---|
-| Variable | `DATABRICKS_HOST` | Workspace URL |
-| Secret | `DATABRICKS_CLIENT_ID` | Service principal application ID |
-| Secret | `DATABRICKS_CLIENT_SECRET` | Service principal OAuth secret |
+| Service principal | `upi-sentinel-deploy` | Workspace and SQL access, member of `upi_pii_readers` |
+| Service principal | `upi-sentinel-no-access` | Workspace and SQL access, member of `upi_analysts` |
+| Account group | `upi_pii_readers` | You and the deploy account |
+| Account group | `upi_analysts` | People who may see masked data |
+| Governed tag | `upi_pii` | Allowed values `address`, `number`, `name`, `text`, `location` |
 
-GitHub OIDC would avoid the stored secret, but its federation policy is created with an
-account-level command, and Free Edition has no account-level API access.
+- `databricks service-principals create --display-name <name>` creates an account.
+- `databricks workspace-iam-v2 create-group-proxy` creates an account group. A workspace group does not
+  work, because the masks can only ask about account groups.
+- `databricks tag-policies create-tag-policy` creates the tag. The deploy account also needs the role
+  `roles/tagPolicy.assigner` on it.
+- You need the role `roles/servicePrincipal.user` on both service principals. Being an admin is not
+  enough.
+
+The deploy account also needs these rights:
+
+```sql
+GRANT ALL PRIVILEGES, MANAGE ON CATALOG upi_sentinel_dev TO `<application id of upi-sentinel-deploy>`;
+GRANT ALL PRIVILEGES, MANAGE ON CATALOG upi_sentinel_prod TO `<application id of upi-sentinel-deploy>`;
+```
+
+It needs `CAN_MANAGE` on the Lakebase project, and a Postgres role with the id `upi-sentinel-deploy`
+(`databricks postgres create-role`).
+
+## 5. Try it in the test target
+
+```bash
+databricks bundle deploy -t test -p upi-sentinel
+databricks bundle run simulate_payments -t test -p upi-sentinel --params start=2026-12-01,days=1
+databricks bundle run refresh_lakehouse -t test -p upi-sentinel
+databricks bundle run masking_test -t test -p upi-sentinel
+databricks bundle run dashboard_test -t test -p upi-sentinel
+```
+
+The test target scores with the model of dev, so without one there are no scores or alerts yet.
+
+## 6. Let GitHub deploy dev and prod
+
+1. In the repository settings, create the environments `dev` and `prod`. Both accept only the branch
+   `main`. Add yourself to `prod` as a required reviewer.
+2. In Databricks, generate an OAuth secret for `upi-sentinel-deploy`.
+3. Store it in both environments as the secret `DATABRICKS_CLIENT_SECRET`.
+4. Store the workspace address as the repository variable `DATABRICKS_HOST`.
+5. Put the application id of your own deploy account in
+   [`deploy-target.yml`](../.github/workflows/deploy-target.yml).
+
+Every push to `main` is now deployed, see [delivery](delivery.md). Dev has no model at first. Train one
+from the Jobs page (`upi-sentinel-train-model-dev`), and the next deploy brings it to prod.
+
+GitHub could sign in without a stored secret, but the rule for that is created with an account-level
+command, and Free Edition has no account-level API access.

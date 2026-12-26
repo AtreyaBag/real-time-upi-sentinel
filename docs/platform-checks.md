@@ -36,3 +36,12 @@ What Databricks Free Edition supports, for the features this project depends on.
 - Free Edition allows one Lakebase project per account, one 2X-Small SQL warehouse and five job
   tasks at a time
   ([documentation](https://docs.databricks.com/aws/en/getting-started/free-edition-limitations)).
+- Seen on 26 December 2026, with a workspace admin who is not an account admin of the metastore:
+  - Groups for masks must be account groups. `is_member` and `is_account_group_member` answer for
+    different kinds of groups.
+  - GitHub cannot sign in without a secret, because federation policies are account-level.
+  - The right to read cost and runs (`system.billing`, `system.lakeflow`) cannot be passed on, not even to
+    a service principal.
+  - The owner of a pipeline cannot be changed, but its `run_as` can. All its tables, internal ones
+    included, then change their owner by themselves.
+  - Views and models can be given only to a group that one is a member of.

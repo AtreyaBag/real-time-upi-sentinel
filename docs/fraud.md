@@ -17,8 +17,8 @@ flowchart LR
 | `silver.payment_scores` | Its risk score, whether it is flagged, the rules it hit, the reasons and the model version |
 
 ```bash
-databricks bundle run refresh_lakehouse -t dev -p upi-sentinel  # score new payments
-databricks bundle run train_model -t dev -p upi-sentinel        # check features, train, score
+databricks bundle run refresh_lakehouse -t test -p upi-sentinel  # score new payments
+databricks bundle run train_model -t test -p upi-sentinel        # check features, train, score
 ```
 
 Run `refresh_lakehouse` once before the first `train_model`, because training needs the features. Until

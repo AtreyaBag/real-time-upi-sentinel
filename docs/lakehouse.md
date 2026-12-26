@@ -4,7 +4,7 @@ One Lakeflow pipeline loads the simulator's files. The `refresh_lakehouse` job r
 that no row was lost.
 
 ```bash
-databricks bundle run refresh_lakehouse -t dev -p upi-sentinel
+databricks bundle run refresh_lakehouse -t test -p upi-sentinel
 ```
 
 ```mermaid

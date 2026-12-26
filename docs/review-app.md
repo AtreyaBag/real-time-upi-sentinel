@@ -24,9 +24,9 @@ flowchart LR
 ## Run it
 
 ```bash
-databricks bundle run sync_review -t dev -p upi-sentinel   # alerts in, decisions out
-databricks bundle run review -t dev -p upi-sentinel        # start the app and print its address
-databricks apps stop upi-sentinel-review-dev -p upi-sentinel
+databricks bundle run sync_review -t test -p upi-sentinel   # alerts in, decisions out
+databricks bundle run review -t test -p upi-sentinel        # start the app and print its address
+databricks apps stop upi-sentinel-review-test -p upi-sentinel
 ```
 
 To try it on a laptop, with Postgres running and the tables created by `review_queue.set_up`:

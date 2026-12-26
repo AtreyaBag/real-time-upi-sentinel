@@ -18,7 +18,7 @@ On Databricks, the `simulate_payments` job writes to the `landing` volume:
 | `manifests/` | Row counts per run, to reconcile the bronze and silver tables against |
 
 ```bash
-databricks bundle run simulate_payments -t dev -p upi-sentinel
+databricks bundle run simulate_payments -t test -p upi-sentinel
 ```
 
 The default 30-day run takes about 5 minutes on Free Edition serverless compute and writes 117 MB.

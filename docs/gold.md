@@ -27,8 +27,8 @@ flowchart LR
 Days are Indian calendar days.
 
 ```bash
-databricks bundle run refresh_lakehouse -t dev -p upi-sentinel --params summaries=200
-databricks bundle run review_summaries -t dev -p upi-sentinel   # measure the error rate
+databricks bundle run refresh_lakehouse -t test -p upi-sentinel --params summaries=200
+databricks bundle run review_summaries -t test -p upi-sentinel   # measure the error rate
 ```
 
 `summaries` is the most alerts that one run may send to the model, which caps the cost.

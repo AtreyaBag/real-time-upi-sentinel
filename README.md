@@ -62,14 +62,15 @@ flowchart LR
 | Path | Contents |
 |---|---|
 | `databricks.yml` | Declarative Automation Bundle with `dev`, `test` and `prod` targets |
-| `resources/` | Schemas, volumes, jobs and the pipeline |
+| `resources/` | Schemas, volumes, jobs, the pipeline and the dashboard |
 | `pipelines/` | Lakeflow declarative pipeline source |
 | `app/` | The analyst review app: FastAPI and one page |
 | `src/upi_sentinel/` | Python package with the unit-tested logic |
 | `probes/` | Small checks of what the workspace supports |
+| `dashboards/` | The monitoring dashboard |
 | `tools/` | Test of the model on a new simulated world |
 | `tests/` | Local tests, and edge cases that run on Databricks in `tests/databricks/` |
-| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [alerts and gold](docs/gold.md), [review app](docs/review-app.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
+| `docs/` | [Setup](docs/setup.md), [definition of done](docs/definition-of-done.md), [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [alerts and gold](docs/gold.md), [review app](docs/review-app.md), [who sees what](docs/governance.md), [delivery](docs/delivery.md), [monitoring](docs/monitoring.md), [platform checks](docs/platform-checks.md), [decisions](docs/adr/) |
 
 ## Run the checks locally
 

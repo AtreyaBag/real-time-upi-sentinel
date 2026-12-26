@@ -35,6 +35,7 @@ def test_each_target_has_its_own_environment():
 
 def test_steps_come_in_a_safe_order():
     order = [
+        position("required_reviewers"),
         position("bundle validate"),
         position('"disabled": false'),  # An app made while the database is off stays broken
         position("bundle deploy"),
@@ -48,6 +49,7 @@ def test_steps_come_in_a_safe_order():
 
 
 def test_a_failed_step_stops_the_deploy():
+    assert not any("auto-approve" in step.get("run", "") for step in STEPS)
     assert not any("continue-on-error" in step for step in STEPS)
     always = [step["name"] for step in STEPS if "always()" in step.get("if", "")]
     assert always == ["Switch the database off again"]
