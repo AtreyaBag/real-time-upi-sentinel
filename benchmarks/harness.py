@@ -28,7 +28,7 @@ class DifferentResults(Exception):
     pass
 
 
-def session(store: Path, cores: int = 4, memory: str = "8g") -> SparkSession:
+def session(store: Path, memory: str = "8g", cores: int = 4) -> SparkSession:
     """Spark on this machine, with the tables that an earlier run left in ``store``."""
     spark = (
         SparkSession.builder.master(f"local[{cores}]")

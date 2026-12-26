@@ -130,6 +130,7 @@ def layout(spark: SparkSession) -> list[Variant]:
             ("as loaded", "payments"),
             ("partitioned by day", "payments_by_day"),
             ("clustered by customer", "payments_clustered"),
+            ("clustered by both", "payments_clustered_both"),
         ):
             text = query.replace("SELECT *", f"SELECT {columns}").format(table=table)
             if table == "payments_by_day" and question == "one day":

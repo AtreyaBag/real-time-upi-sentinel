@@ -1,0 +1,362 @@
+{
+ "experiment": "functions",
+ "payments": 100000000,
+ "runs": 3,
+ "spark": "4.3.0",
+ "cores": 4,
+ "memory": "8g",
+ "machine": "x86_64",
+ "variants": [
+  {
+   "variant": "Python, row by row",
+   "group": "",
+   "settings": {},
+   "query": "SELECT txn_id, mask_rows(payer_vpa) AS hidden FROM payments",
+   "median": 58.16,
+   "fastest": 56.13,
+   "slowest": 58.25,
+   "times": [
+    56.13,
+    58.16,
+    58.25
+   ],
+   "rows": 100000000,
+   "fingerprint": "-4423857676893421109",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 1",
+    "   +- *(3) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#1992, hidden#1989, 42))], output=[rows#1990L, fingerprint#1991L])",
+    "      +- ShuffleQueryStage 0",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1169]",
+    "            +- *(2) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#1992, hidden#1989, 42))], output=[count#2092L, bit_xor#2093L])",
+    "               +- *(2) Project [txn_id#1992, pythonUDF0#2089 AS hidden#1989]",
+    "                  +- BatchEvalPython [mask_rows(payer_vpa#1994)#1999], [pythonUDF0#2089]",
+    "                     +- *(1) ColumnarToRow",
+    "                        +- FileScan parquet spark_catalog.default.payments[txn_id#1992,payer_vpa#1994] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 33,
+    "bytes": 4442038062
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 220.8,
+     "median_task": 6.72,
+     "longest_task": 7.42,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 7.9
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.9,
+     "median_task": 0.01,
+     "longest_task": 0.04,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "Python, sent with Arrow",
+   "group": "",
+   "settings": {},
+   "query": "SELECT txn_id, mask_arrow_rows(payer_vpa) AS hidden FROM payments",
+   "median": 67.18,
+   "fastest": 65.92,
+   "slowest": 69.91,
+   "times": [
+    65.92,
+    69.91,
+    67.18
+   ],
+   "rows": 100000000,
+   "fingerprint": "-4423857676893421109",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 1",
+    "   +- *(2) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#2099, hidden#2096, 42))], output=[rows#2097L, fingerprint#2098L])",
+    "      +- ShuffleQueryStage 0",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1233]",
+    "            +- *(1) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#2099, hidden#2096, 42))], output=[count#2199L, bit_xor#2200L])",
+    "               +- *(1) Project [txn_id#2099, pythonUDF0#2196 AS hidden#2096]",
+    "                  +- ArrowEvalPython [mask_arrow_rows(payer_vpa#2101)#2106], [pythonUDF0#2196], 101",
+    "                     +- FileScan parquet spark_catalog.default.payments[txn_id#2099,payer_vpa#2101] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 33,
+    "bytes": 4442038062
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 255.4,
+     "median_task": 7.79,
+     "longest_task": 8.63,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 7.9
+    },
+    {
+     "tasks": 50,
+     "seconds": 1.0,
+     "median_task": 0.01,
+     "longest_task": 0.05,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "pandas",
+   "group": "",
+   "settings": {},
+   "query": "SELECT txn_id, mask_pandas(payer_vpa) AS hidden FROM payments",
+   "median": 54.34,
+   "fastest": 51.04,
+   "slowest": 55.45,
+   "times": [
+    51.04,
+    54.34,
+    55.45
+   ],
+   "rows": 100000000,
+   "fingerprint": "-4423857676893421109",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 1",
+    "   +- *(2) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#2206, hidden#2203, 42))], output=[rows#2204L, fingerprint#2205L])",
+    "      +- ShuffleQueryStage 0",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1292]",
+    "            +- *(1) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#2206, hidden#2203, 42))], output=[count#2306L, bit_xor#2307L])",
+    "               +- *(1) Project [txn_id#2206, pythonUDF0#2303 AS hidden#2203]",
+    "                  +- ArrowEvalPython [mask_pandas(payer_vpa#2208)#2213], [pythonUDF0#2303], 200",
+    "                     +- FileScan parquet spark_catalog.default.payments[txn_id#2206,payer_vpa#2208] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 33,
+    "bytes": 4442038062
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 211.4,
+     "median_task": 6.26,
+     "longest_task": 8.36,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 5.3
+    },
+    {
+     "tasks": 50,
+     "seconds": 1.0,
+     "median_task": 0.01,
+     "longest_task": 0.05,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "Arrow functions",
+   "group": "",
+   "settings": {},
+   "query": "SELECT txn_id, mask_arrow(payer_vpa) AS hidden FROM payments",
+   "median": 43.42,
+   "fastest": 43.27,
+   "slowest": 49.5,
+   "times": [
+    43.27,
+    49.5,
+    43.42
+   ],
+   "rows": 100000000,
+   "fingerprint": "-4423857676893421109",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 1",
+    "   +- *(2) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#1780, hidden#1777, 42))], output=[rows#1778L, fingerprint#1779L])",
+    "      +- ShuffleQueryStage 0",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1044]",
+    "            +- *(1) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#1780, hidden#1777, 42))], output=[count#1880L, bit_xor#1881L])",
+    "               +- *(1) Project [txn_id#1780, pythonUDF0#1877 AS hidden#1777]",
+    "                  +- ArrowEvalPython [mask_arrow(payer_vpa#1782)#1787], [pythonUDF0#1877], 250",
+    "                     +- FileScan parquet spark_catalog.default.payments[txn_id#1780,payer_vpa#1782] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 33,
+    "bytes": 4442038062
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.01,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 162.1,
+     "median_task": 4.86,
+     "longest_task": 5.99,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 4.4
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.9,
+     "median_task": 0.01,
+     "longest_task": 0.04,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "built-in SQL",
+   "group": "",
+   "settings": {},
+   "query": "SELECT txn_id, if(payer_vpa IS NULL, NULL, if(payer_vpa LIKE '%_@_%', concat(\n    if(length(substring_index(payer_vpa, '@', 1)) > 2, left(substring_index(payer_vpa, '@', 1), 2), ''),\n    '***@', substring_index(payer_vpa, '@', -1)), '***')) AS hidden FROM payments",
+   "median": 23.92,
+   "fastest": 23.61,
+   "slowest": 25.56,
+   "times": [
+    23.92,
+    25.56,
+    23.61
+   ],
+   "rows": 100000000,
+   "fingerprint": "-4423857676893421109",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 1",
+    "   +- *(2) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#1887, hidden#1884, 42))], output=[rows#1885L, fingerprint#1886L])",
+    "      +- ShuffleQueryStage 0",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=1100]",
+    "            +- *(1) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#1887, hidden#1884, 42))], output=[count#1985L, bit_xor#1986L])",
+    "               +- *(1) Project [txn_id#1887, if (isnull(payer_vpa#1889)) null else if (payer_vpa#1889 LIKE %_@_%) concat(if ((length(substring_index(payer_vpa#1889, @, 1)) > 2)) substring(substring_index(payer_vpa#1889, @, 1), 1, 2) else , ***@, substring_index(payer_vpa#1889, @, -1)) else *** AS hidden#1884]",
+    "                  +- *(1) ColumnarToRow",
+    "                     +- FileScan parquet spark_catalog.default.payments[txn_id#1887,payer_vpa#1889] Batched: true, DataFilters: [], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [], ReadSchema: struct<txn_id:string,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 33,
+    "bytes": 4442038062
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 35,
+     "seconds": 84.7,
+     "median_task": 2.52,
+     "longest_task": 3.01,
+     "input_mb": 0.4,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.9
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.9,
+     "median_task": 0.01,
+     "longest_task": 0.04,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  }
+ ]
+}

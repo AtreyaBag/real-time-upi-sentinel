@@ -33,5 +33,10 @@
   "seconds": 273.5,
   "files": 42,
   "mb": 2831
+ },
+ "payments_clustered_both": {
+  "seconds": 275.8,
+  "files": 42,
+  "mb": 4543
  }
 }

@@ -1,8 +1,11 @@
+import json
+
 import pytest
 
 import data
 import experiments
 import harness
+import report
 from harness import DifferentResults, Variant, compare
 from upi_sentinel import governance
 
@@ -48,12 +51,12 @@ def test_a_merchant_gets_the_wanted_share(tables):
     assert 0.49 < tables.sql(query).first()[0] < 0.6
 
 
-@pytest.mark.parametrize("name", ["skew", "joins", "partitions", "functions"])
+@pytest.mark.parametrize("name", ["skew", "joins", "partitions", "partitions_small", "functions"])
 def test_all_variants_return_the_same(tables, without_ui, name):
     variants = experiments.EXPERIMENTS[name](tables)
     found = compare(tables, name, variants, runs=1, say=lambda *_, **__: None)
     assert [result["variant"] for result in found] == [variant.name for variant in variants]
-    assert all(result["rows"] == ROWS for result in found)
+    assert all(result["rows"] == found[0]["rows"] > 0 for result in found)
 
 
 def test_a_different_result_stops_the_experiment(tables, without_ui):
@@ -83,3 +86,18 @@ def test_every_function_masks_like_the_project(tables):
         for name, call in calls.items()
     }
     assert all(hidden == shown["project"] for hidden in shown.values()), shown
+
+
+def test_the_report_shows_the_measured_numbers():
+    page = report.PAGE.read_text()
+    assert report.fill(page, report.RESULTS) == page, "run python3 benchmarks/report.py"
+
+
+def test_every_experiment_was_measured_at_least_three_times():
+    for name in experiments.EXPERIMENTS:
+        found = json.loads((report.RESULTS / f"{name}.json").read_text())
+        assert found["payments"] == 100_000_000
+        assert all(len(result["times"]) >= 3 for result in found["variants"]), name
+        for group in {result["group"] for result in found["variants"]}:
+            same = [r for r in found["variants"] if r["group"] == group]
+            assert len({(r["rows"], r["fingerprint"]) for r in same}) == 1, (name, group)

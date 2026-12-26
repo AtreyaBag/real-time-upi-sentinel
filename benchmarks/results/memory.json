@@ -1,0 +1,44 @@
+[
+ {
+  "variant": "large table: broadcast",
+  "memory": "4g",
+  "seconds": [],
+  "error": "Not enough memory to build and broadcast the table to all worker nodes"
+ },
+ {
+  "variant": "large table: sort-merge",
+  "memory": "4g",
+  "seconds": [
+   62.5
+  ],
+  "error": null
+ },
+ {
+  "variant": "large table: broadcast",
+  "memory": "3g",
+  "seconds": [],
+  "error": "Not enough memory to build and broadcast the table to all worker nodes"
+ },
+ {
+  "variant": "large table: sort-merge",
+  "memory": "3g",
+  "seconds": [
+   61.07
+  ],
+  "error": null
+ },
+ {
+  "variant": "large table: broadcast",
+  "memory": "2g",
+  "seconds": [],
+  "error": "Not enough memory to build and broadcast the table to all worker nodes"
+ },
+ {
+  "variant": "large table: sort-merge",
+  "memory": "2g",
+  "seconds": [
+   57.93
+  ],
+  "error": null
+ }
+]

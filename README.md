@@ -28,6 +28,18 @@ cannot overwrite each other, and a lost connection cannot store a decision twice
 
 ![The review app](docs/images/review-app.png)
 
+Spark tuning, measured on 100 million payments:
+
+| Change | Before | After |
+|---|---|---|
+| Let Spark split a merchant with half of all payments | 76 s | 54 s |
+| Broadcast a small table instead of sorting both | 58 s | 21 s |
+| Compact 20,000 small files into 44 | 23 s | 11 s |
+| Cluster by customer to find one customer | 11.4 s | 1.2 s |
+| Replace a Python function with built-in SQL | 58 s | 24 s |
+
+Why each one works, and what did not help: [Spark tuning](docs/tuning.md).
+
 ## Status
 
 | Phase | Scope | State |

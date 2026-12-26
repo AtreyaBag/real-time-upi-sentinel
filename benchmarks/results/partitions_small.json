@@ -1,0 +1,380 @@
+{
+ "experiment": "partitions_small",
+ "payments": 100000000,
+ "runs": 5,
+ "spark": "4.3.0",
+ "cores": 4,
+ "memory": "8g",
+ "machine": "x86_64",
+ "variants": [
+  {
+   "variant": "4 partitions",
+   "group": "",
+   "settings": {
+    "spark.sql.shuffle.partitions": "4",
+    "spark.sql.adaptive.coalescePartitions.enabled": "False"
+   },
+   "query": "SELECT txn_id, unix_timestamp(event_ts) - unix_timestamp(lag(event_ts) OVER (\n        PARTITION BY payer_vpa ORDER BY event_ts, txn_id)) AS since_last FROM payments WHERE event_ts < '2026-11-22 07:12:00'",
+   "median": 1.63,
+   "fastest": 1.47,
+   "slowest": 1.77,
+   "times": [
+    1.71,
+    1.62,
+    1.63,
+    1.77,
+    1.47
+   ],
+   "rows": 1000000,
+   "fingerprint": "4563143004786151412",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(4) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#2425, since_last#2422L, 42))], output=[rows#2423L, fingerprint#2424L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3474]",
+    "            +- *(3) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#2425, since_last#2422L, 42))], output=[count#2512L, bit_xor#2513L])",
+    "               +- *(3) Project [txn_id#2425, (unix_timestamp(event_ts#2426, yyyy-MM-dd HH:mm:ss, Some(UTC), true) - unix_timestamp(_we0#2434, yyyy-MM-dd HH:mm:ss, Some(UTC), true)) AS since_last#2422L]",
+    "                  +- Window [lag(event_ts#2426, -1, null) windowspecdefinition(payer_vpa#2427, event_ts#2426 ASC NULLS FIRST, txn_id#2425 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#2434], [payer_vpa#2427], [event_ts#2426 ASC NULLS FIRST, txn_id#2425 ASC NULLS FIRST]",
+    "                     +- *(2) Sort [payer_vpa#2427 ASC NULLS FIRST, event_ts#2426 ASC NULLS FIRST, txn_id#2425 ASC NULLS FIRST], false, 0",
+    "                        +- ShuffleQueryStage 0",
+    "                           +- Exchange hashpartitioning(payer_vpa#2427, 4), ENSURE_REQUIREMENTS, [plan_id=3423]",
+    "                              +- *(1) Filter (isnotnull(event_ts#2426) AND (event_ts#2426 < 2026-11-22 07:12:00))",
+    "                                 +- *(1) ColumnarToRow",
+    "                                    +- FileScan parquet spark_catalog.default.payments[txn_id#2425,event_ts#2426,payer_vpa#2427] Batched: true, DataFilters: [isnotnull(event_ts#2426), (event_ts#2426 < 2026-11-22 07:12:00)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts), LessThan(event_ts,2026-11-22 07:12:00.0)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 1,
+    "bytes": 134639001
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 4,
+     "seconds": 1.2,
+     "median_task": 0.31,
+     "longest_task": 0.31,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 17.6,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 4.4,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 4,
+     "seconds": 0.7,
+     "median_task": 0.02,
+     "longest_task": 0.69,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 17.6,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "200 partitions",
+   "group": "",
+   "settings": {
+    "spark.sql.shuffle.partitions": "200",
+    "spark.sql.adaptive.coalescePartitions.enabled": "False"
+   },
+   "query": "SELECT txn_id, unix_timestamp(event_ts) - unix_timestamp(lag(event_ts) OVER (\n        PARTITION BY payer_vpa ORDER BY event_ts, txn_id)) AS since_last FROM payments WHERE event_ts < '2026-11-22 07:12:00'",
+   "median": 2.12,
+   "fastest": 1.96,
+   "slowest": 2.35,
+   "times": [
+    2.35,
+    2.17,
+    2.11,
+    2.12,
+    1.96
+   ],
+   "rows": 1000000,
+   "fingerprint": "4563143004786151412",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(4) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#2140, since_last#2137L, 42))], output=[rows#2138L, fingerprint#2139L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3047]",
+    "            +- *(3) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#2140, since_last#2137L, 42))], output=[count#2227L, bit_xor#2228L])",
+    "               +- *(3) Project [txn_id#2140, (unix_timestamp(event_ts#2141, yyyy-MM-dd HH:mm:ss, Some(UTC), true) - unix_timestamp(_we0#2149, yyyy-MM-dd HH:mm:ss, Some(UTC), true)) AS since_last#2137L]",
+    "                  +- Window [lag(event_ts#2141, -1, null) windowspecdefinition(payer_vpa#2142, event_ts#2141 ASC NULLS FIRST, txn_id#2140 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#2149], [payer_vpa#2142], [event_ts#2141 ASC NULLS FIRST, txn_id#2140 ASC NULLS FIRST]",
+    "                     +- *(2) Sort [payer_vpa#2142 ASC NULLS FIRST, event_ts#2141 ASC NULLS FIRST, txn_id#2140 ASC NULLS FIRST], false, 0",
+    "                        +- ShuffleQueryStage 0",
+    "                           +- Exchange hashpartitioning(payer_vpa#2142, 200), ENSURE_REQUIREMENTS, [plan_id=2996]",
+    "                              +- *(1) Filter (isnotnull(event_ts#2141) AND (event_ts#2141 < 2026-11-22 07:12:00))",
+    "                                 +- *(1) ColumnarToRow",
+    "                                    +- FileScan parquet spark_catalog.default.payments[txn_id#2140,event_ts#2141,payer_vpa#2142] Batched: true, DataFilters: [isnotnull(event_ts#2141), (event_ts#2141 < 2026-11-22 07:12:00)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts), LessThan(event_ts,2026-11-22 07:12:00.0)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 1,
+    "bytes": 134639001
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 200,
+     "seconds": 1.6,
+     "median_task": 0.01,
+     "longest_task": 0.04,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 21.5,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.1,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    },
+    {
+     "tasks": 4,
+     "seconds": 0.9,
+     "median_task": 0.01,
+     "longest_task": 0.86,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 21.5,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "2000 partitions",
+   "group": "",
+   "settings": {
+    "spark.sql.shuffle.partitions": "2000",
+    "spark.sql.adaptive.coalescePartitions.enabled": "False"
+   },
+   "query": "SELECT txn_id, unix_timestamp(event_ts) - unix_timestamp(lag(event_ts) OVER (\n        PARTITION BY payer_vpa ORDER BY event_ts, txn_id)) AS since_last FROM payments WHERE event_ts < '2026-11-22 07:12:00'",
+   "median": 5.96,
+   "fastest": 4.96,
+   "slowest": 6.61,
+   "times": [
+    6.61,
+    6.07,
+    5.96,
+    5.15,
+    4.96
+   ],
+   "rows": 1000000,
+   "fingerprint": "4563143004786151412",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(4) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#2235, since_last#2232L, 42))], output=[rows#2233L, fingerprint#2234L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3187]",
+    "            +- *(3) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#2235, since_last#2232L, 42))], output=[count#2322L, bit_xor#2323L])",
+    "               +- *(3) Project [txn_id#2235, (unix_timestamp(event_ts#2236, yyyy-MM-dd HH:mm:ss, Some(UTC), true) - unix_timestamp(_we0#2244, yyyy-MM-dd HH:mm:ss, Some(UTC), true)) AS since_last#2232L]",
+    "                  +- Window [lag(event_ts#2236, -1, null) windowspecdefinition(payer_vpa#2237, event_ts#2236 ASC NULLS FIRST, txn_id#2235 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#2244], [payer_vpa#2237], [event_ts#2236 ASC NULLS FIRST, txn_id#2235 ASC NULLS FIRST]",
+    "                     +- *(2) Sort [payer_vpa#2237 ASC NULLS FIRST, event_ts#2236 ASC NULLS FIRST, txn_id#2235 ASC NULLS FIRST], false, 0",
+    "                        +- ShuffleQueryStage 0",
+    "                           +- Exchange hashpartitioning(payer_vpa#2237, 2000), ENSURE_REQUIREMENTS, [plan_id=3136]",
+    "                              +- *(1) Filter (isnotnull(event_ts#2236) AND (event_ts#2236 < 2026-11-22 07:12:00))",
+    "                                 +- *(1) ColumnarToRow",
+    "                                    +- FileScan parquet spark_catalog.default.payments[txn_id#2235,event_ts#2236,payer_vpa#2237] Batched: true, DataFilters: [isnotnull(event_ts#2236), (event_ts#2236 < 2026-11-22 07:12:00)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts), LessThan(event_ts,2026-11-22 07:12:00.0)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 1,
+    "bytes": 134639001
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.04,
+     "longest_task": 0.04,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.1,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.1,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 2000,
+     "seconds": 4.9,
+     "median_task": 0.0,
+     "longest_task": 0.03,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 22.2,
+     "shuffle_write_mb": 0.1,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.5
+    },
+    {
+     "tasks": 4,
+     "seconds": 1.0,
+     "median_task": 0.01,
+     "longest_task": 1.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 22.2,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  },
+  {
+   "variant": "Spark merges 2000",
+   "group": "",
+   "settings": {
+    "spark.sql.shuffle.partitions": "2000",
+    "spark.sql.adaptive.coalescePartitions.enabled": "True"
+   },
+   "query": "SELECT txn_id, unix_timestamp(event_ts) - unix_timestamp(lag(event_ts) OVER (\n        PARTITION BY payer_vpa ORDER BY event_ts, txn_id)) AS since_last FROM payments WHERE event_ts < '2026-11-22 07:12:00'",
+   "median": 1.94,
+   "fastest": 1.85,
+   "slowest": 2.07,
+   "times": [
+    2.07,
+    1.98,
+    1.88,
+    1.85,
+    1.94
+   ],
+   "rows": 1000000,
+   "fingerprint": "4563143004786151412",
+   "plan": [
+    "AdaptiveSparkPlan isFinalPlan=true",
+    "+- == Final Plan ==",
+    "   ResultQueryStage 2",
+    "   +- *(4) HashAggregate(keys=[], functions=[count(1), bit_xor(xxhash64(txn_id#2330, since_last#2327L, 42))], output=[rows#2328L, fingerprint#2329L])",
+    "      +- ShuffleQueryStage 1",
+    "         +- Exchange SinglePartition, ENSURE_REQUIREMENTS, [plan_id=3333]",
+    "            +- *(3) HashAggregate(keys=[], functions=[partial_count(1), partial_bit_xor(xxhash64(txn_id#2330, since_last#2327L, 42))], output=[count#2417L, bit_xor#2418L])",
+    "               +- *(3) Project [txn_id#2330, (unix_timestamp(event_ts#2331, yyyy-MM-dd HH:mm:ss, Some(UTC), true) - unix_timestamp(_we0#2339, yyyy-MM-dd HH:mm:ss, Some(UTC), true)) AS since_last#2327L]",
+    "                  +- Window [lag(event_ts#2331, -1, null) windowspecdefinition(payer_vpa#2332, event_ts#2331 ASC NULLS FIRST, txn_id#2330 ASC NULLS FIRST, specifiedwindowframe(RowFrame, -1, -1)) AS _we0#2339], [payer_vpa#2332], [event_ts#2331 ASC NULLS FIRST, txn_id#2330 ASC NULLS FIRST]",
+    "                     +- *(2) Sort [payer_vpa#2332 ASC NULLS FIRST, event_ts#2331 ASC NULLS FIRST, txn_id#2330 ASC NULLS FIRST], false, 0",
+    "                        +- AQEShuffleRead coalesced",
+    "                           +- ShuffleQueryStage 0",
+    "                              +- Exchange hashpartitioning(payer_vpa#2332, 2000), ENSURE_REQUIREMENTS, [plan_id=3276]",
+    "                                 +- *(1) Filter (isnotnull(event_ts#2331) AND (event_ts#2331 < 2026-11-22 07:12:00))",
+    "                                    +- *(1) ColumnarToRow",
+    "                                       +- FileScan parquet spark_catalog.default.payments[txn_id#2330,event_ts#2331,payer_vpa#2332] Batched: true, DataFilters: [isnotnull(event_ts#2331), (event_ts#2331 < 2026-11-22 07:12:00)], Format: Parquet, Location: PreparedDeltaFileIndex(1 paths)[file:/data/payments], PartitionFilters: [], PushedFilters: [IsNotNull(event_ts), LessThan(event_ts,2026-11-22 07:12:00.0)], ReadSchema: struct<txn_id:string,event_ts:timestamp,payer_vpa:string>"
+   ],
+   "read": {
+    "files": 1,
+    "bytes": 134639001
+   },
+   "stages": [
+    {
+     "tasks": 1,
+     "seconds": 0.0,
+     "median_task": 0.0,
+     "longest_task": 0.0,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 4,
+     "seconds": 1.3,
+     "median_task": 0.32,
+     "longest_task": 0.32,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 22.2,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 5.6,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 4,
+     "seconds": 1.0,
+     "median_task": 0.01,
+     "longest_task": 1.01,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 22.2,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.0
+    },
+    {
+     "tasks": 50,
+     "seconds": 0.1,
+     "median_task": 0.0,
+     "longest_task": 0.02,
+     "input_mb": 0.0,
+     "shuffle_read_mb": 0.0,
+     "shuffle_write_mb": 0.0,
+     "largest_read_mb": 0.0,
+     "spill_mb": 0.0,
+     "gc_seconds": 0.1
+    }
+   ]
+  }
+ ]
+}
