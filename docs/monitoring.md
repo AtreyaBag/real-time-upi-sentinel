@@ -22,6 +22,15 @@ in `ops.check_results`, so a failed check can be seen without opening a log.
 The first comparison found two mistakes. A run that was tried again has two results in the timeline, and
 its minutes overlap. It is now shown once, with its last result, from start to end.
 
+## Does it show a failure?
+
+A failed check was caused in dev on purpose, with a table that held unmasked personal data
+([delivery](delivery.md#results)). The dashboard's queries returned the check with its one problem, and
+the run of `refresh-lakehouse` as failed after 8.1 minutes.
+
+It also showed a mistake: when the table was gone, its check stayed failed for ever, because the latest
+result of each check was shown. Now only the checks of each suite's last run count.
+
 ## Limits
 
 - **Free Edition is never billed.** The dashboard shows what the same usage would cost at list price, for

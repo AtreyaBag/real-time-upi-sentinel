@@ -44,6 +44,7 @@ Trying to get something past it:
 | A deploy from another branch than `main` | [GitHub refused it](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51908868408) before it could read the secret |
 | A misspelled setting, an unknown variable | `bundle validate --strict` fails, and nothing is deployed (tried locally) |
 | The owner creates a table in dev | `PERMISSION_DENIED` |
+| Unmasked personal data in dev: with a temporary right, a table with an invented UPI address | [The deploy stopped in dev and prod was skipped](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51912348836). Analysts lost their access to dev until the table was gone |
 
 ## Good to know
 

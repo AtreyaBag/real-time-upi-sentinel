@@ -49,10 +49,10 @@ def views(layout: Layout, target: str) -> dict[str, str]:
                          (SELECT max(_ingested_at) FROM {bronze("payments")}) AS last_arrival) r
             CROSS JOIN (SELECT count(*) AS payments, max(event_ts) AS newest_payment
                         FROM {silver("payments")}) p""",
+        # Only the last run of each suite, or a check on a dropped table would stay failed for ever
         "latest_checks": f"""
-            SELECT suite, name, max_by(problems, checked_at) AS problems,
-                   max(checked_at) AS checked_at
-            FROM {layout.table("ops", RESULTS)} GROUP BY suite, name""",
+            SELECT suite, name, problems, checked_at FROM {layout.table("ops", RESULTS)}
+            QUALIFY checked_at = max(checked_at) OVER (PARTITION BY suite)""",
     }
 
 

@@ -62,8 +62,9 @@ def dataset(spark, name):
 
 
 def test_dashboard_figures_match_the_tables(spark, lake):
-    checks.run(spark, LAYOUT, "silver", {"fine": "SELECT 0", "broken": "SELECT 1"})
-    checks.run(spark, LAYOUT, "silver", {"broken": "SELECT 7"})
+    first = {"fine": "SELECT 0", "broken": "SELECT 1", "about a dropped table": "SELECT 1"}
+    checks.run(spark, LAYOUT, "silver", first)
+    checks.run(spark, LAYOUT, "silver", {"fine": "SELECT 0", "broken": "SELECT 7"})
     monitoring.create(spark, LAYOUT, "dev")
     assert failed(spark) == set()
     [totals] = dataset(spark, "totals")
@@ -75,7 +76,7 @@ def test_dashboard_figures_match_the_tables(spark, lake):
     assert rows["payments", 1, "Accepted"] == 2 and rows["payments", 2, "Rejected"] == 2
     assert rows["customers", 1, "Rejected"] == 0
     worst, *_ = shown = dataset(spark, "checks")
-    # The latest result counts, and a failed check comes first
+    # Only the latest run of a suite counts, and a failed check comes first
     assert (worst.name, worst.problems, worst.result) == ("broken", 7, "Failed")
     assert len(shown) == 2 + len(monitoring.checks(LAYOUT))
 

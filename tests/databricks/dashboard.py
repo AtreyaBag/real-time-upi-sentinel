@@ -100,7 +100,9 @@ compare(
 compare(
     "checks",
     shown("count(*)", dataset="checks"),
-    "SELECT count(DISTINCT suite, name) FROM check_results",
+    """SELECT count(*) FROM check_results JOIN
+         (SELECT suite, max(checked_at) AS checked_at FROM check_results GROUP BY suite)
+       USING (suite, checked_at)""",
 )
 if failures:
     raise SystemExit(f"{len(failures)} figures are wrong: {', '.join(failures)}")
