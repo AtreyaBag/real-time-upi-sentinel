@@ -31,6 +31,9 @@ the run of `refresh-lakehouse` as failed after 8.1 minutes.
 It also showed a mistake: when the table was gone, its check stayed failed for ever, because the latest
 result of each check was shown. Now only the checks of each suite's last run count.
 
+Looking at the real page changed more: rejected rows were too few to see beside all rows and got a chart
+of their own, the cost chart now names what the money goes to, and the review queue's check was missing.
+
 ## Limits
 
 - **Free Edition is never billed.** The dashboard shows what the same usage would cost at list price, for
@@ -40,4 +43,6 @@ result of each check was shown. Now only the checks of each suite's last run cou
 - Databricks fills its cost and run tables some hours late (4 hours when measured). Checks and data
   quality are up to date after each refresh.
 - Nothing sends an alert. A failed job shows up on the dashboard and in the jobs list.
+- The run counts in `dashboard_test` can differ for a moment right after a deploy, when a run reaches the
+  system tables between the two counts. Running it again shows whether that was all.
 - All times are in UTC.

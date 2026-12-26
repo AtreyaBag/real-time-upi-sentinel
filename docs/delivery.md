@@ -38,7 +38,8 @@ through on 26 December 2026:
 
 The [second one](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51926794254), on the
 same day, loaded the same payments again. Neither target got a payment or an alert more, and nothing was
-deleted or created.
+deleted or created. The [third one](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51942763138)
+brought a dashboard that is easier to read, with the same result: all 57 checks passed in both.
 
 Trying to get something past it:
 
