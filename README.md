@@ -14,7 +14,8 @@ can be measured.
 | | Result | Source |
 |---|---|---|
 | Fraud caught, on 7 later days that the model never saw | 90%, and 90% of what it flags is fraud | [Model](docs/fraud.md#results) |
-| The same for four simple rules | 56%, and 52% | [Model](docs/fraud.md#results) |
+| The same, in 7 trials with other months and worlds | 90 to 95%, and 80 to 94% | [Repeats](docs/fraud.md#in-other-months-and-other-worlds) |
+| Four simple rules instead of the model | 56%, and 52% | [Model](docs/fraud.md#results) |
 | From payment to score, live | 33 seconds (median), 95% within 50 | [Latency](docs/fraud.md#time-from-payment-to-score) |
 | Payments sent to a language model | 0.7%, for about 1 US dollar in a month of 359,370 payments, at list price | [Cost](docs/gold.md#cost) |
 | AI summaries read one by one | 100, none of them wrong | [Error rate](docs/gold.md#how-often-a-summary-is-wrong) |

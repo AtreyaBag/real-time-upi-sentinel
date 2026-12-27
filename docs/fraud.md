@@ -46,6 +46,25 @@ frauds of the test days:
 
 The first payments of a burst or a mule account look normal, so part of those patterns cannot be caught.
 
+### In other months and other worlds
+
+One month could be a lucky one. `uv run tools/new_world.py --repeat` trains and tests again on seven months
+of simulated payments, each time in the same way:
+
+| World and first day | Precision | Recall |
+|---|---|---|
+| 7, 22 November (the month in dev) | 89.6% | 89.5% |
+| 7, 15 November | 80.0% | 94.3% |
+| 7, 26 November | 82.8% | 93.7% |
+| 7, 1 December | 91.2% | 92.6% |
+| 9, 22 November | 87.9% | 94.9% |
+| 10, 22 November | 93.8% | 93.6% |
+| 11, 22 November | 94.3% | 93.8% |
+
+So recall is about 90% or more every time, but precision moves between 80% and 94%. The threshold is chosen
+for 90% precision on only 5 days, with 440 frauds in dev, and does not always hold on the next 7. More days
+to choose it on should make it steadier, which has not been tried.
+
 ### On customers and scammers it has never seen
 
 The test days come from the same simulated world, with the same few scam merchants. `uv run
@@ -137,6 +156,10 @@ on both sides of its limit.
 - In normal use the pipeline runs when triggered, and an update takes about 4 minutes, mostly startup.
 - A new model scores only new payments. To score old ones again, fully refresh `payment_scores`
   and then `gold.alerts`, see [Alerts and gold](gold.md#limits).
+- Payments that are loaded before older ones keep the features they got, without that history. When
+  one day was loaded first and the 30 days before it later, the model trained on them had only 82%
+  precision, because that day looked unusual (27 December 2026). After loading older data, fully refresh the
+  pipeline before training.
 - State for the last payments of an inactive account is kept until the account is used again.
 - Leave `environment_version` unset for the pipeline. With version 5, the editable package cannot be
   imported and the model cannot be loaded.

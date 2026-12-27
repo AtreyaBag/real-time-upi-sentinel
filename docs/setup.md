@@ -1,6 +1,6 @@
 # Setup
 
-From an empty workspace to deploys from GitHub. It takes about two hours, most of it waiting for jobs.
+From an empty workspace to deploys from GitHub. Most of the time goes into waiting for jobs.
 You need:
 
 - a [Databricks Free Edition](https://www.databricks.com/learn/free-edition) workspace
@@ -147,8 +147,9 @@ GRANT ALL PRIVILEGES, MANAGE ON CATALOG upi_sentinel_prod TO `<application id>`;
 
 ## 5. Try it in the test target
 
-You deploy this target yourself. It normally scores with the model of dev. There is none yet, so the
-first line makes it train and use its own.
+You deploy this target yourself. The jobs up to the AI summaries took 35 minutes in a new catalog. The target
+normally scores with the model of dev. There is none yet, so the first line makes it
+train and use its own.
 
 ```bash
 export BUNDLE_VAR_model=upi_sentinel_test.gold.fraud_model
@@ -208,15 +209,24 @@ what a stolen secret can do directly. They are no full protection, because whoev
 run code as the deploy account.
 
 Every push to `main` is now deployed, see [delivery](delivery.md). Prod gets its model from dev, and dev
-has none at first. So **after the first deploy to dev, before you approve prod**, start these jobs from the
-Jobs page, one after the other:
+has none at first. So **after the first deploy to dev, before you approve prod**, start these from the
+Jobs & Pipelines page, one after the other:
 
 1. `upi-sentinel-simulate-payments-dev`, with other parameters: `start` is the day 31 days ago, such as
    `2026-11-26`, and `days` is 30. The deploy itself has loaded only the day before it.
-2. `upi-sentinel-refresh-lakehouse-dev`
+2. The pipeline `upi-sentinel-lakehouse-dev`, with "Full refresh all". A normal refresh would leave the first
+   day without its history, and [the model would be worse](fraud.md#limits).
 3. `upi-sentinel-train-model-dev`
 
 Then approve prod.
 
 GitHub could sign in without a stored secret, but the rule for that is created with an account-level
 command, and Free Edition has no account-level API access.
+
+## What was tried
+
+On 27 December 2026 the jobs of step 5 ran in a new, empty catalog, from a fresh copy of this repository. The
+review app was left out, because Free Edition allows no fourth app. Every step passed the first time, and at the
+end all 53 checks had passed for 371,691 payments. The accounts of steps 3, 4 and 6 exist only once in a
+workspace, so they were not made again. For steps 3 and 4 the commands on this page were run against a stand-in,
+and sent the same requests that had created the real ones.
