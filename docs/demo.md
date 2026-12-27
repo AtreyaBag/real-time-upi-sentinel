@@ -8,10 +8,12 @@ No workspace at hand? `uv run tools/local_demo.py` shows the review app on any c
 
 ## Half an hour before
 
-Load a day of payments that is not there yet, for example yesterday. This query lists the days that are:
+Load a day of payments that is not there yet, for example yesterday. This query lists the days that
+are. Days with only a few payments come from the edge-case tests.
 
 ```sql
-SELECT date(event_ts) AS day, count(*) FROM upi_sentinel_test.silver.payments GROUP BY 1 ORDER BY 1;
+SELECT date(event_ts) AS day, count(*) AS payments
+FROM upi_sentinel_test.silver.payments GROUP BY 1 ORDER BY 1;
 ```
 
 ```bash
