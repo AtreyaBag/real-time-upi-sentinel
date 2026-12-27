@@ -1,4 +1,4 @@
-"""The five fraud patterns. Each episode returns its payments, all of which are fraud."""
+"""The five fraud patterns. Every payment that comes out of here is fraud."""
 
 import math
 import random

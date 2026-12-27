@@ -1,4 +1,4 @@
-// The review page. Text from the database is only ever set as text, never as HTML.
+// The review page. Always set text from the database as text, never as HTML.
 
 const $ = (id) => document.getElementById(id);
 const STATUSES = { OPEN: "Open", ESCALATED: "Escalated", BLOCKED: "Blocked", CLEARED: "Cleared" };
@@ -7,7 +7,7 @@ const RESULT = { BLOCK: "BLOCKED", CLEAR: "CLEARED", ESCALATE: "ESCALATED" };
 const DONE = { BLOCK: "Blocked", CLEAR: "Cleared", ESCALATE: "Escalated" };
 
 const state = { status: "OPEN", rows: [], open: null, sending: false };
-// A decision whose answer never came. Trying again sends the same id, so it is stored only once.
+// A decision that got no answer. Trying again sends the same id, so it's only stored once.
 let unconfirmed = null;
 let listRequest = 0;
 let detailRequest = 0;

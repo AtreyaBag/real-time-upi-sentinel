@@ -1,8 +1,8 @@
-"""Turn flagged payments into alerts, each with its facts in plain English.
+"""Turns flagged payments into alerts, with the facts in plain English.
 
-The facts are written by fixed templates, so every alert can be read at once, with or without AI.
-They are also all that the language model ever sees. They never hold a name, UPI address, phone or
-account number, nor any text a sender could choose, such as a city.
+The facts come from templates, so an alert is readable without any AI. They're also the only thing
+the LLM gets to see. That's why there's no name, UPI address, phone or account number in them, and
+no text that a sender could choose, like the city.
 """
 
 from pyspark.sql import DataFrame
@@ -11,7 +11,7 @@ from pyspark.sql import functions as F
 HIGH_RISK = 0.9
 FLIGHT_KMH = 900  # As in the IMPOSSIBLE_TRAVEL rule
 
-# Merchant categories come from a feed, so an unknown one is not repeated word for word
+# Categories come from a feed, so don't repeat an unknown one word for word
 CATEGORIES = {
     "grocery",
     "restaurant",
@@ -48,7 +48,7 @@ def _payers(number: int) -> str:
 
 
 def _burst(p: dict) -> str:
-    # Counts this payment too. "11 payments before this one" was often retold as "one of 11"
+    # Counts this payment too. The LLM kept turning "11 payments before this one" into "one of 11"
     if p["sent_5m"] >= 2:
         return f"This was the payer's {_ordinal(p['sent_5m'] + 1)} payment within 5 minutes"
     if p["sent_60m"] >= 3:
@@ -176,7 +176,7 @@ def build(scores: DataFrame, features: DataFrame, enriched: DataFrame) -> DataFr
     """One alert for each flagged payment.
 
     ``scores`` may be a stream. The other two are looked up, and always hold the payment already,
-    because its score was calculated from them. No language model is involved here on purpose.
+    because its score was calculated from them. There's no LLM in here on purpose.
     """
     known = features.select("txn_id", *[c for c in FACT_INPUTS if c in features.columns])
     details = enriched.select(

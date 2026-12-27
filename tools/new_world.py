@@ -1,10 +1,10 @@
-"""Test the model on customers, merchants and scammers it has never seen. Runs locally in 1 minute.
+"""Tests the model on customers, merchants and scammers it has never seen. Takes about a minute.
 
-The test days in Databricks hold new payments from the same world. This trains the same way on one
-simulated world and scores another, made with a different seed: `uv run tools/new_world.py`
+In Databricks the test days are new payments, but from the same world. This one trains on one
+simulated world and scores another one with a different seed: `uv run tools/new_world.py`
 
 With `--repeat` it trains and tests again on other months and worlds, each on its own last days.
-That takes 3 minutes, and shows how much the result depends on the month that was chosen.
+That takes 3 minutes, and shows how much of the result was just the month.
 """
 
 import json

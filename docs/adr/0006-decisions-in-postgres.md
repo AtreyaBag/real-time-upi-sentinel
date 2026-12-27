@@ -1,44 +1,43 @@
-# ADR 6: Decide in Postgres, and copy decisions back
+# ADR 6: Decide in Postgres, copy the decisions back
 
 Status: accepted, December 2026
 
 ## Context
 
-Analysts open one alert at a time, decide in seconds, and may collide with each other. Delta tables
-are built for large scans, not for many small transactions, so the review queue lives in Lakebase,
-which is Postgres. That leaves three questions.
+Analysts open one alert at a time, decide in seconds and can get in each other's way. Delta is made for large
+scans and not for lots of tiny transactions, so the review queue lives in Lakebase, which is Postgres. That left
+me with three questions.
 
 **How do alerts get there, and decisions back?**
 
 | Option | Problem |
 |---|---|
-| Synced tables | They are read-only in Postgres, so the status needs a second table. Each sync is a pipeline of its own, and it cannot be tested locally |
-| The app reads the lakehouse directly | Each page needs a SQL warehouse, and collisions cannot be prevented |
+| Synced tables | Read-only in Postgres, so the status needs a second table. Each sync is its own pipeline, and I can't test it locally |
+| The app reads the lakehouse directly | Every page needs a SQL warehouse, and nothing prevents collisions |
 | A job that copies both ways | Alerts arrive when the job runs, not at once |
 
-**How are collisions prevented?** Locking an alert while someone reads it leaves it locked when they
-walk away. Keeping only the last write loses the first analyst's decision without a word.
+**What if two people work on the same alert?** I could lock an alert while someone reads it, but then it stays
+locked when they go for lunch. With "last write wins", the first decision is simply gone and nobody is told.
 
-**Who enforces the rules?** The app could, but then any mistake in the app could change the history.
+**Who enforces the rules?** The app could. But then one bug in the app can change the history.
 
 ## Decision
 
-- **One job copies both ways.** `sync_review` first copies decisions to `silver.decisions`, then sends
-  new and changed alerts. One run wakes the database once.
-- **Every alert has a version.** A decision names the version that the analyst saw. If it is no longer
-  the current one, nothing is stored, and the analyst sees who decided what.
-- **Every decision has an id, made by the browser.** If the answer gets lost, the same id is sent
-  again and the database stores it only once.
-- **Decisions are only ever added.** Changing one adds a second decision, with a note. The latest one
-  is the label.
-- **The database enforces all of this** in one function, `review.decide`. The app may read the two
-  tables and call that function. It cannot write to a table directly.
+- One job, `sync_review`, copies both ways. First decisions to `silver.decisions`, then new and changed alerts to
+  Postgres, so the database only has to wake up once.
+- Every alert has a version. A decision names the version that the analyst was looking at. If it's outdated,
+  nothing is stored and they see who decided what.
+- The browser gives each decision an id. If the answer gets lost on the way, the same id is sent again, and the
+  database stores it only once.
+- Decisions are only ever added. Changing your mind adds a second one, with a note, and the latest one counts.
+- All of this happens in one database function, `review.decide`. The app can read the two tables and call that
+  function. It can't write to a table directly.
 - UPI addresses are masked before they leave the lakehouse.
 
 ## Consequences
 
-- A mistake in the app cannot skip the version check or rewrite history.
-- The rules can be tested against any Postgres, so the tests run on a laptop and in CI.
-- An analyst sees new alerts only after the next `sync_review` run.
-- Only flagged payments are ever reviewed. The labels say how often an alert was right, but not what
-  the model missed, so they cannot replace a random sample as training data.
+- A bug in the app can't skip the version check or rewrite history.
+- The rules work on any Postgres, so I can test them on a laptop and in CI.
+- New alerts show up only after the next `sync_review` run.
+- Only flagged payments are ever reviewed. The labels tell me how often an alert was right, but nothing about the
+  fraud that the model missed. For training I'd need a random sample as well.

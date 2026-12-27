@@ -1,7 +1,8 @@
-"""The figures behind the data quality part of the monitoring dashboard, as views in ``ops``.
+"""Views in ``ops`` for the data quality page of the dashboard.
 
-Cost and run history are not here. Only an account admin may read those system tables, and a view
-would need an owner who can. The dashboard asks them directly, with the rights of whoever looks.
+Cost and run history aren't in here. Only an account admin can read those system tables, and a view
+would need an owner who can. So the dashboard queries them directly, with the rights of whoever is
+looking.
 """
 
 from pyspark.sql import SparkSession
@@ -49,7 +50,7 @@ def views(layout: Layout, target: str) -> dict[str, str]:
                          (SELECT max(_ingested_at) FROM {bronze("payments")}) AS last_arrival) r
             CROSS JOIN (SELECT count(*) AS payments, max(event_ts) AS newest_payment
                         FROM {silver("payments")}) p""",
-        # Only the last run of each suite, or a check on a dropped table would stay failed for ever
+        # Only the last run of each suite, otherwise a check on a dropped table stays red forever
         "latest_checks": f"""
             SELECT suite, name, problems, checked_at FROM {layout.table("ops", RESULTS)}
             QUALIFY checked_at = max(checked_at) OVER (PARTITION BY suite)""",
@@ -62,7 +63,7 @@ def create(spark: SparkSession, layout: Layout, target: str) -> None:
 
 
 def checks(layout: Layout) -> dict[str, str]:
-    """The dashboard must show what the tables hold, counted here in another way."""
+    """Counts everything again in a different way and compares it with the dashboard's views."""
 
     def shown(view: str, value: str, where: str = "true") -> str:
         return f"(SELECT {value} FROM {layout.table('ops', view)} WHERE {where})"

@@ -1,4 +1,4 @@
-# From a change to prod
+# How a change gets to prod
 
 ```mermaid
 flowchart LR
@@ -7,19 +7,19 @@ flowchart LR
     direction TB
     d1[Validate] --> d2[Deploy] --> d3[Load a day of payments] --> d4[Refresh and check<br>the lakehouse] --> d5[Fill the review queue]
   end
-  dev --> ok{Approval by<br>a person} --> prod[Prod, the same steps,<br>plus the model from dev]
+  dev --> ok{My approval} --> prod[Prod, the same steps,<br>plus the model from dev]
 ```
 
-Each step runs only if the one before it succeeded. Why it is built like this:
-[ADR 8](adr/0008-deploy-from-github.md).
+A step only runs if the one before it succeeded. [ADR 8](adr/0008-deploy-from-github.md) explains why I built it this
+way.
 
 | What stops a change | Where |
 |---|---|
 | Lint, formatting or one of the local tests fails | Before anything is deployed |
 | The bundle is not valid for the target | Before that target is deployed |
 | The deploy would delete a schema, a volume or the pipeline | The deploy refuses |
-| A row is missing, a figure is wrong, personal data is not masked | In dev, so prod is not offered |
-| Nobody approves | Before prod |
+| A row is missing, a number is wrong, personal data isn't masked | In dev, so prod isn't even offered |
+| I don't approve it | Before prod |
 | GitHub would let another branch than `main` deploy, or prod without a reviewer | Before that target is deployed |
 
 ## Results
@@ -36,32 +36,30 @@ through on 26 December 2026:
 | AI summaries for new alerts: accepted, rejected | 46, 5 | 53, 3 |
 | Failed checks | 0 | 0 |
 
-The [second one](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51926794254), on the
-same day, loaded the same payments again. Neither target got a payment or an alert more, and nothing was
-deleted or created. The [third one](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51942763138)
-brought a dashboard that is easier to read, with the same result: all 57 checks passed in both.
+The [second one](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51926794254), on the same day,
+loaded the same payments again. No target got an extra payment or alert, and nothing was created or deleted. The
+[third one](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51942763138) brought a dashboard that
+is easier to read, with the same result: all 57 checks passed in both.
 
-Trying to get something past it:
+I also tried to get bad changes past it:
 
 | Attempt | What happened |
 |---|---|
 | A failing test | [Dev and prod were skipped](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51906586215) |
 | A deploy from another branch than `main` | [GitHub refused it](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51908868408) before it could read the secret |
 | A misspelled setting, an unknown variable | `bundle validate --strict` fails, and nothing is deployed (tried locally) |
-| The owner creates a table in dev | `PERMISSION_DENIED` |
+| I create a table in dev with my own account | `PERMISSION_DENIED` |
 | Unmasked personal data in dev: with a temporary right, a table with an invented UPI address | [The deploy stopped in dev and prod was skipped](https://github.com/AtreyaBag/real-time-upi-sentinel/actions/runs/51912348836). Analysts lost their access to dev until the table was gone |
 
 ## Good to know
 
-- Dev and prod can be deployed only by the account `upi-sentinel-deploy`. For anybody else,
-  `bundle validate`, `bundle deploy` and the other bundle commands stop with an error. Admins can still
-  start a job there, from the Jobs page or with `databricks jobs run-now <job id>`. It then runs as the
-  deploy account.
-- Only one deploy uses Databricks at a time, because Free Edition runs one pipeline at a time.
-- While prod waits for its approval, later deploys wait as well, and of those only the newest one runs.
-  Reject prod in GitHub to let the next one through.
-- The payments that are loaded are those of the day before, from the simulator. A second deploy on the
-  same day adds nothing, because the simulator writes the same payments again and repeats are left out.
-- Prod never trains. `promote_model` copies the champion of dev with its threshold, once for each
-  version.
-- The workflow switches the review database on, and off again if it was off before.
+- Only the account `upi-sentinel-deploy` can deploy dev and prod. For anybody else, `bundle validate`, `bundle deploy`
+  and the other bundle commands stop with an error. Admins can still start a job there, on the Jobs page or with
+  `databricks jobs run-now <job id>`, and it then runs as the deploy account.
+- Free Edition runs one pipeline at a time, so only one deploy uses Databricks at a time.
+- While prod waits for my approval, later deploys wait too, and only the newest of them runs. To let it through,
+  reject prod in GitHub.
+- Each deploy loads the simulated payments of the day before. If I deploy twice on the same day, the simulator writes
+  the same payments again and they're left out as repeats.
+- Prod never trains. `promote_model` copies the champion from dev with its threshold, once per version.
+- The workflow switches the review database on. If it was off before, it's switched off again at the end.

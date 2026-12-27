@@ -1,4 +1,4 @@
-"""Gold totals as plain DataFrame functions. Days are Indian calendar days."""
+"""The gold totals. A day is a calendar day in India."""
 
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
@@ -34,7 +34,7 @@ def daily_totals(payments: DataFrame, alerts: DataFrame) -> DataFrame:
 
 
 def daily_reasons(alerts: DataFrame) -> DataFrame:
-    """Alerts for each reason. An alert has several reasons, so do not add these up."""
+    """Alerts per reason. Don't add these up, an alert can have several reasons."""
     return (
         alerts.select(F.expr(DAY).alias("day"), F.explode("reason_codes").alias("reason"), "amount")
         .groupBy("day", "reason")

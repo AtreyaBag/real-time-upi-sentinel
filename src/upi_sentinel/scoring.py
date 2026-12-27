@@ -1,4 +1,4 @@
-"""Score payments with the registered model, and say why each flagged payment was flagged."""
+"""Scores payments with the registered model and picks the reasons for the flagged ones."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -18,8 +18,8 @@ MAX_REASONS = 3
 class Reason:
     """Model features that tell the analyst the same thing, and when that thing is true.
 
-    The condition matters because a feature can raise a score for the opposite reason. A payment to
-    a person has no merchant age, and that alone makes it riskier than one to an old merchant.
+    The condition matters. Without it, every flagged payment got the reason YOUNG_MERCHANT, even if
+    it went to a person, because having no merchant age is riskier than an old merchant.
     """
 
     features: list[str]
@@ -53,7 +53,7 @@ REASONS = {
     "COLLECT_REQUEST": Reason(["is_collect", "to_merchant"], lambda p: p["is_collect"] == 1),
     "LIMITED_KYC": Reason(["kyc_min"], lambda p: p["kyc_min"] == 1),
 }
-# No single fact stands out, and saying so is better than inventing one
+# Nothing stands out. Better to say that than to invent a reason
 COMBINATION = "UNUSUAL_COMBINATION"
 
 _boosters = {}
@@ -61,7 +61,7 @@ _boosters = {}
 
 @dataclass(frozen=True)
 class Model:
-    """Everything a worker needs, as plain text, so no worker contacts the registry."""
+    """Everything the workers need, as text, so they don't have to call the registry."""
 
     text: str
     threshold: float
@@ -105,7 +105,7 @@ def explain(pushes: dict[str, float], payment: dict[str, float]) -> list[str]:
 def load_champion(name: str) -> Model | None:
     """The version that serves now, or None if none has been registered yet.
 
-    Any other failure is raised: a pipeline that quietly stops scoring is worse than one that fails.
+    Any other error is raised. I'd rather have the pipeline fail than quietly stop scoring.
     """
     import mlflow
     from mlflow.exceptions import MlflowException

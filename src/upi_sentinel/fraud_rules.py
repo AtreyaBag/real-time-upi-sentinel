@@ -1,7 +1,7 @@
-"""Fixed fraud rules: known patterns with thresholds an analyst can read and defend.
+"""Simple fraud rules with fixed thresholds.
 
-They explain flags and give the model something to beat. Each compares only the features of one
-payment, and a feature that is unknown (NULL) never triggers a rule.
+They help to explain a flag, and four of them are the baseline that the model has to beat. A rule
+only looks at the features of one payment. An unknown feature (NULL) never triggers it.
 """
 
 from pyspark.sql import Column
@@ -16,7 +16,7 @@ RULES = {
     "QUICK_CASH_OUT": "got_payers_6h >= 8 AND amount >= 2000",
     # Three earlier payments, so a new customer's first device does not count
     "NEW_DEVICE_LARGE_AMOUNT": "device_age_minutes < 60 AND sent_30d >= 3 AND amount > 5000",
-    # Faster than an airliner. The distance floor ignores small location errors
+    # Faster than an airliner. The minimum distance is there for small location errors
     "IMPOSSIBLE_TRAVEL": "speed_kmh > 900 AND km_from_last > 100",
     "NEW_MERCHANT_COLLECT": "is_collect = 1 AND merchant_age_days < 60 AND amount > 800",
 }

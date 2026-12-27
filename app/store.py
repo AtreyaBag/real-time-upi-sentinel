@@ -1,7 +1,8 @@
-"""Everything the review app asks of its database.
+"""All database access of the review app.
 
-The connection may be asleep or lost at any moment, so each action is retried for a while. That is
-safe for decisions too: the browser gives each one an id, and the database stores an id only once.
+Lakebase can be asleep or drop the connection at any time, so everything is retried for a while.
+That's fine for decisions too, because the browser gives each one an id and the database stores an
+id only once.
 """
 
 import os
@@ -28,7 +29,7 @@ NOT_READY = (
     psycopg.errors.UndefinedFunction,
     psycopg.errors.InsufficientPrivilege,
 )
-# Notice a dead network within seconds instead of waiting for an answer that never comes
+# Notice a dead connection within seconds instead of hanging
 CONNECTION = {
     "connect_timeout": 10,
     "keepalives_idle": 5,
@@ -39,13 +40,13 @@ CONNECTION = {
 
 
 class Unavailable(Exception):
-    """The database did not answer in time. Nothing is known to be stored."""
+    """The database didn't answer in time, so we don't know if anything was stored."""
 
 
 class SwitchedOff(Exception):
     """The database refuses connections until somebody with the right to do so enables it.
 
-    The app does not have that right. It would need to manage the whole Lakebase project.
+    The app doesn't have that right, because it would then manage the whole Lakebase project.
     """
 
 
@@ -94,7 +95,7 @@ class Store:
 
         self.switched_off = False
         self.retry_for = retry_for
-        # No connection is kept while nobody uses the app, so the database can go to sleep
+        # Keep no idle connections, otherwise the database never goes to sleep
         self.pool = ConnectionPool(
             conninfo,
             connection_class=Connection,
@@ -125,7 +126,7 @@ class Store:
             except NOT_READY as error:
                 raise NotReady from error
             except (psycopg.OperationalError, PoolTimeout) as error:
-                if self.switched_off:  # Waiting does not help
+                if self.switched_off:  # Waiting won't help here
                     raise SwitchedOff from error
                 if time.monotonic() + pause > deadline:
                     raise Unavailable from error

@@ -1,7 +1,7 @@
-"""The same features written a second time, as SQL windows over the whole table.
+"""The same features again, but as SQL windows over the whole table.
 
-It shares no logic with the stream, so agreement between the two is evidence that both are right.
-Used only for checking: it reads all history, so it is far too slow for a live payment.
+This is only for checking the stream, and shares no logic with it on purpose. It reads the whole
+history every time, so it would be far too slow for live payments.
 """
 
 from pyspark.sql import DataFrame, SparkSession
@@ -123,7 +123,7 @@ def differences(
 ) -> DataFrame:
     """Payments whose features differ, with the names, and how arrival order explains it.
 
-    A difference with no ``reason`` is a bug in one of the two calculations.
+    If a difference has no ``reason``, one of the two calculations has a bug.
     """
     streamed.createOrReplaceTempView("streamed_features")
     batch.createOrReplaceTempView("batch_features")

@@ -1,5 +1,5 @@
-# Runs every tuning experiment once with little data, to see that they still work and that all
-# variants still return the same. The times mean nothing here.
+# Runs every tuning experiment once on a little data, just to see that they still work and that all
+# variants return the same. Ignore the times.
 name: Benchmarks
 
 on:

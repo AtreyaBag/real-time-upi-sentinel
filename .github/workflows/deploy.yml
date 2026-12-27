@@ -1,5 +1,4 @@
-# Every change on main is tested, deployed to dev and tried out there. Then it waits for an approval,
-# and goes to prod in the same way. Each job starts only if the one before it succeeded.
+# Tests, then dev, then prod once I approve it. A job only starts if the one before it succeeded.
 name: Deploy
 
 on:

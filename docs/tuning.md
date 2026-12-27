@@ -1,46 +1,50 @@
 # Spark tuning
 
-Databricks Free Edition is serverless, so most Spark settings cannot be changed there. These experiments
-run on open-source Spark instead, with 100 million payments in the shape of the project's silver tables.
+On Databricks Free Edition everything is serverless, and you can't change most Spark settings. I still wanted to know
+what they do, so I ran these experiments on open-source Spark, with 100 million payments that look like my silver
+tables.
 
 | Question | Answer |
 |---|---|
 | One merchant gets half of all payments, and the join waits for one task | [Let Spark split it](#1-one-merchant-with-half-of-all-payments): 76 to 54 seconds |
 | Join with a small table | [Broadcast it](#2-which-join): 58 to 21 seconds. Spark already does |
-| How many shuffle partitions? | [The default is fine](#3-how-many-shuffle-partitions). Only far too few cost much: 77 seconds instead of 61 |
+| How many shuffle partitions? | [The default is fine](#3-how-many-shuffle-partitions). Only far too few really hurt: 77 seconds instead of 61 |
 | 20,000 small files | [Compact them](#4-small-files): 23 to 11 seconds |
 | Find one customer | [Cluster by customer](#5-which-files-can-be-skipped): 11 seconds to about 1. But one day then takes three times as long |
 | A function in Python | [Write it in SQL](#6-python-or-built-in-functions): 58 to 24 seconds |
 
 ## What did not help
 
-- **Salting.** It worked, but Spark's own fix is a setting and was at least as fast. Salting every key
-  made the join 1.7 times slower.
-- **Fixing skew that is not there.** With 10% of the payments on one merchant, nothing got faster.
-- **Letting Spark merge partitions**, for a large sort. It took longer than leaving 2,000 of them.
-- **Partitioning by day.** Payments arrive in the order of time, so each file already holds about one day.
-- **Arrow for a simple Python function.** It was slower than sending the rows without it.
+I had expected more from some of these:
+
+- Salting works, but Spark's own fix is just a setting and was at least as fast. Salting every key even made the join
+  1.7 times slower.
+- With only 10% of the payments on one merchant, there's nothing to fix. No variant was faster.
+- For a large sort, letting Spark merge 2,000 partitions took longer than just leaving them.
+- Partitioning by day didn't help, because payments arrive in the order of time and each file already holds about one
+  day.
+- Arrow made a simple Python function slower.
 
 ## How it was measured
 
 - Spark 4.3.0 and Delta 4.5.0 in Docker, with 4 cores and 8 GB of memory for Spark.
-- The variants of an experiment differ in one thing only. Each runs three times, or five if it is quick,
-  after one round that does not count. Each round starts with another variant.
-- **The result is always the same.** Each query returns the number of rows and a fingerprint of all
-  values, and the experiment stops if two variants differ.
-- Tables show the median and the range of all runs. The plan and the figures of every stage are in
+- The variants of an experiment differ in one thing only. Each runs three times, or five if it's quick, after a
+  warm-up round that doesn't count. Every round starts with a different variant.
+- All variants must give the same result. Each query returns the number of rows and a fingerprint of all values, and
+  the experiment stops if two of them differ.
+- The tables show the median and the range of all runs. The query plans and the numbers of every stage are in
   [`benchmarks/results`](../benchmarks/results).
 
-**How much is noise?** In the first experiment two variants ran with exactly the same plan. Their medians
-were 68 and 64 seconds, and single runs took from 62 to 80. So a difference of less than about 10% says
-nothing here.
+How much of this is noise? In the first experiment, two variants happened to run with exactly the same plan. Their
+medians were 68 and 64 seconds, and single runs took between 62 and 80. So I don't read anything into a difference of
+less than about 10%.
 
 ```bash
 docker build -t upi-benchmarks benchmarks
 docker run --rm -v "$PWD/benchmarks:/benchmarks" -v "$PWD/data:/data" upi-benchmarks run.py all
 ```
 
-This needs about 40 GB of disk and three hours. `--rows 1000000 --runs 1` is a quick try. Afterwards
+This needs about 40 GB of disk and three hours. For a quick try, add `--rows 1000000 --runs 1`. Afterwards
 `python3 benchmarks/report.py` writes the numbers into this page.
 
 <!-- tables -->
@@ -58,9 +62,9 @@ This needs about 40 GB of disk and three hours. `--rows 1000000 --runs 1` is a q
 
 ## 1. One merchant with half of all payments
 
-Each payment is joined with the payee's profile as it was at that moment, as in the silver layer. Spark
-sends all rows with the same payee to the same task. If one merchant has half of the rows, one task has
-half of the work and the other cores wait.
+This is the join from my silver layer: each payment gets the payee's profile as it was at that moment. Spark sends
+all rows with the same payee to the same task. So if one merchant has half of the rows, one task does half of the
+work while the other cores wait.
 
 <!-- skew -->
 | Variant | Median | Range | Against the first | Longest task after the shuffle | Sent between tasks | Spilled to disk |
@@ -74,11 +78,11 @@ half of the work and the other cores wait.
 | 50%: salt every key | 126.3 s | 119.3 to 130.7 s | 0.6x | 6.7 s, usual 0.9 s | 11.5 GB | none |
 <!-- end -->
 
-**Why:** without a fix, the largest task ran for 35 seconds while a usual one took 2.4, and it had to
-spill to disk. With `spark.sql.adaptive.skewJoin.enabled` (on by default), Spark sees the size of each
-partition after the shuffle and splits the large one. The plan then says `SortMergeJoin(skew=true)`.
+Without a fix, the largest task ran for 35 seconds and had to spill to disk, while a usual one took 2.4. With
+`spark.sql.adaptive.skewJoin.enabled`, which is on by default, Spark looks at the size of each partition after the
+shuffle and splits the large one. You can see it in the plan, which then says `SortMergeJoin(skew=true)`.
 
-Every bar is a task of the join in the Spark UI. Without a fix, three cores wait for the last one:
+These are the tasks of the join in the Spark UI. Without a fix, three cores wait for the last one:
 
 ![The tasks of the join without a fix: one runs far longer than all others](images/tuning-skew-before.png)
 
@@ -86,12 +90,14 @@ With Spark's fix, all cores work until the end:
 
 ![The tasks of the join when Spark splits the large partition: all are about equally long](images/tuning-skew-after.png)
 
-- **At 10% Spark changed nothing.** The large partition stayed below the 256 MB from which Spark calls it
-  skewed, and the plan is the same with and without the setting.
-- **Skew hurts more on a bigger cluster.** With 4 cores a merchant needs more than a quarter of the rows
-  before others wait. With 100 cores, 1% is enough.
-- **Salting every key** copies all 11 million profiles 16 times. That sent 11.5 GB between the tasks
-  instead of 2.6 GB.
+At 10% Spark didn't change anything. It only calls a partition skewed from 256 MB, and this one stayed below that,
+so the plan is the same with and without the setting.
+
+On a bigger cluster skew hurts more. With 4 cores a merchant needs more than a quarter of the rows before the others
+have to wait. With 100 cores 1% is enough.
+
+Salting every key copies all 11 million profiles 16 times. That's why it sent 11.5 GB between the tasks instead of
+2.6 GB.
 
 ## 2. Which join?
 
@@ -107,18 +113,17 @@ The small table has 500,000 merchants (3 MB on disk), the large one 11 million p
 | small table: Spark decides | 18.9 s | 16.8 to 20.9 s | 3.1x | 0.0 GB | none |
 <!-- end -->
 
-**Why:** a sort-merge join shuffles and sorts both tables. A broadcast join gives each task the whole
-small table, so the 100 million payments stay where they are and nothing is shuffled. Spark chooses this
-by itself up to 10 MB.
+A sort-merge join shuffles and sorts both tables. In a broadcast join each task gets the whole small table, so the 100
+million payments can stay where they are and nothing is shuffled. Up to 10 MB Spark chooses this by itself.
 
-**Why not always broadcast?** Every machine must hold the whole table in memory. With 8 GB the large
-table fits and is still faster. With 4, 3 and 2 GB the query stopped: `Not enough memory to build and
-broadcast the table`. The sort-merge join needed about a minute with each of them, even with 2 GB
-([one run each](../benchmarks/results/memory.json) after a warm-up).
+So why not always broadcast? Because every machine has to hold the whole table in memory. With 8 GB the large table
+fits and is still faster. With 4, 3 and 2 GB the query died with `Not enough memory to build and broadcast the
+table`. The sort-merge join needed about a minute with each of them, even with 2 GB ([one run
+each](../benchmarks/results/memory.json) after a warm-up).
 
 ## 3. How many shuffle partitions?
 
-The query finds the time since each customer's previous payment, which sorts all payments.
+The query looks for the time since each customer's previous payment, so Spark has to sort all of them.
 
 <!-- partitions -->
 | Variant | Median | Range | Against the first | Longest task after the shuffle | Spilled to disk |
@@ -130,12 +135,12 @@ The query finds the time since each customer's previous payment, which sorts all
 | Spark merges 2000 | 70.0 s | 67.6 to 71.9 s | 1.1x | 5.6 s, usual 5.0 s | none |
 <!-- end -->
 
-**Why:** with 4 partitions each task sorts 25 million rows, runs out of memory and writes 1.7 GB to
-disk. From 32 on everything fits, and more partitions change little.
+With 4 partitions, each task has to sort 25 million rows. It runs out of memory and writes 1.7 GB to disk. From 32 on
+everything fits, and more partitions don't change much.
 
-Spark's own merging (`coalescePartitions`) made 35 larger partitions out of 2,000. Their sorts took
-longer than the 2,000 small ones. It pays off when there is little data. The same query
-for 1% of the payments:
+Spark's own merging (`coalescePartitions`) turned 2,000 partitions into 35 larger ones, and sorting those took
+longer than sorting the 2,000 small ones. It's useful when there's little data. This is the same query for 1% of the
+payments:
 
 <!-- partitions_small -->
 | Variant | Median | Range | Against the first | Longest task after the shuffle |
@@ -146,12 +151,12 @@ for 1% of the payments:
 | Spark merges 2000 | 1.9 s | 1.9 to 2.1 s | 0.8x | 0.3 s, usual 0.3 s |
 <!-- end -->
 
-Here 2,000 tasks have almost nothing to do, and starting them is most of the time.
+Here 2,000 tasks have almost nothing to do, and most of the time goes into starting them.
 
 ## 4. Small files
 
-A stream leaves many small files behind. This is the same table with 5,000 payments in each file, and
-after `OPTIMIZE`.
+A stream leaves lots of small files behind. This is the same table, once with 5,000 payments per file and once after
+`OPTIMIZE`.
 
 <!-- files -->
 | Variant | Median | Range | Against the first | Files read | Size of these files |
@@ -160,13 +165,12 @@ after `OPTIMIZE`.
 | after OPTIMIZE | 11.0 s | 10.1 to 12.5 s | 2.1x | 44 | 4,430 MB |
 <!-- end -->
 
-**Why:** the size is the same, but Spark opens 20,033 files instead of 44 and needs 647 tasks instead of
-43. `OPTIMIZE` itself took 123 seconds, so it pays off after about ten such queries.
+It's about the same amount of data, but Spark has to open 20,033 files instead of 44 and needs 647 tasks instead of
+43. `OPTIMIZE` itself took 123 seconds, so it's worth it after about ten queries like this.
 
 ## 5. Which files can be skipped?
 
-Delta keeps the smallest and largest value of each column for every file, and skips files that cannot
-match.
+For every file, Delta keeps the smallest and largest value of each column, and skips the files that can't match.
 
 <!-- layout -->
 | Variant | Median | Range | Against the first | Files read | Size of these files |
@@ -185,21 +189,21 @@ match.
 | everything: clustered by both | 9.8 s | 9.1 to 13.4 s | 1.1x | 42 | 4,543 MB |
 <!-- end -->
 
-**Why:** the time follows the files that are read.
+The time depends on how many files have to be read.
 
-- **Clustering by customer** puts each customer into one file, so 41 of 42 are skipped. But then every
-  file holds every day, and none can be skipped for a question about one day.
-- **Clustering by both** is a compromise: neither question is the fastest, and neither is slow.
-- **Partitioning by day** skipped no more files than the table as loaded, although its query also names
+- Clustered by customer, each customer is in one file and Spark skips 41 of 42. But now every file has payments from
+  every day, so a question about one day can't skip any.
+- Clustered by both, neither question is the fastest and neither is slow.
+- Partitioned by day, Spark skipped no more files than in the table as loaded, even though the query for it also names
   the partition.
-- When everything is read, the layout makes no difference beyond the noise.
+- If everything is read anyway, the layout makes no difference beyond the noise.
 
-The project's own payment tables are clustered by time, which fits questions about days. If analysts
-mostly searched for customers, clustering by customer would be the better choice.
+My own payment tables are clustered by time, which is good for questions about days. If analysts mostly looked for
+customers, I'd cluster by customer.
 
 ## 6. Python or built-in functions?
 
-The function hides the name in a UPI address, as the project's mask does.
+The function hides the name in a UPI address, like the mask in this project does.
 
 <!-- functions -->
 | Variant | Median | Range | Against the first |
@@ -211,18 +215,15 @@ The function hides the name in a UPI address, as the project's mask does.
 | built-in SQL | 23.9 s | 23.6 to 25.6 s | 2.4x |
 <!-- end -->
 
-**Why:** a built-in function runs inside Spark's own generated code. For the others, all 100 million
-addresses go to a Python process and back (`BatchEvalPython` or `ArrowEvalPython` in the plan). Arrow
-makes sending cheaper, but that only pays off if the function also works on whole columns. This is why
-the project's masks are written in SQL.
+A built-in function runs inside the code that Spark generates. For all the others, 100 million addresses have to go
+to a Python process and back, which is `BatchEvalPython` or `ArrowEvalPython` in the plan. Arrow makes the trip
+cheaper, but that only helps if the function also works on whole columns. That's why my masks are written in SQL.
 
 ## Limits
 
-- One machine with 4 cores. On a cluster, shuffled data also crosses the network, so avoiding a shuffle
-  saves more.
-- The machine is a virtual one, and its speed changes over the hours. Compare times within an
-  experiment only.
-- The skew is invented: the busiest merchant normally gets 0.8% of these payments, and the query moves
-  10% or 50% of them to it.
-- Databricks has its own engine, Photon, and different defaults. The reasons stay the same, the numbers
-  do not.
+- It's one machine with 4 cores. On a cluster, shuffled data also has to cross the network, so avoiding a shuffle
+  saves even more.
+- It's a virtual machine too, and its speed changes over the hours. Only compare times within one experiment.
+- I made up the skew. Normally the busiest merchant gets 0.8% of these payments, and the query moves 10% or 50% to
+  it.
+- Databricks has its own engine, Photon, and other defaults. The reasons are the same there, the numbers aren't.

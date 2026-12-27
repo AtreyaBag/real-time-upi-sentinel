@@ -1,32 +1,32 @@
-# ADR 2: Remember every payment id when removing repeats
+# ADR 2: Remember every payment id to remove repeats
 
 Status: accepted, December 2026
 
 ## Context
 
-Payments can arrive twice: within a file, minutes later, or months later when a period is loaded
-again. A repeat that slips through counts money twice and distorts every fraud feature.
+The same payment can arrive twice: in one file, a few minutes later, or months later when somebody reloads an
+old period. If a repeat gets through, the money is counted twice and every fraud feature built on it is off.
 
-A stream can only spot a repeat if it still remembers the first copy. The options were:
+A stream can only spot a repeat while it still remembers the first copy. I looked at four ways to do that:
 
 | Option | Problem |
 |---|---|
-| Watermark on event time | Silently drops late payments, and all history loaded after newer data |
-| Watermark on arrival time | Loses nothing, but misses a repeat that comes after the window |
-| Merge on `txn_id` (AUTO CDC type 1) | Exact, but the table is no longer append-only, so streams that read it need its change feed |
-| Remember every id | Exact and append-only, but state grows with each payment |
+| Watermark on event time | Silently drops late payments, and any history loaded after newer data |
+| Watermark on arrival time | Drops nothing, but misses a repeat that comes after the window |
+| Merge on `txn_id` (AUTO CDC type 1) | Exact, but the table isn't append-only any more, so streams reading it need its change feed |
+| Remember every id | Exact and append-only, but the state grows with every payment |
 
 ## Decision
 
-Remember every id: `dropDuplicates(["txn_id"])` without a watermark.
+Remember every id: `dropDuplicates(["txn_id"])`, no watermark.
 
-The first version used a 7-day window on arrival time. Review against the
-[definition of done](../definition-of-done.md) showed that a repeat after 8 days would appear twice.
+My first version had a 7-day window on arrival time. Then I checked it against my own
+[definition of done](../definition-of-done.md) and realised that a repeat after 8 days would show up twice.
 
 ## Consequences
 
-- Each payment appears once, whenever its repeat arrives, and late data is never dropped.
-- State holds one id per payment, about 360,000 for each simulated month. At real UPI volume, over
-  25 billion payments a month, this would not be affordable. There, use a window on arrival time plus
-  a merge on `txn_id` for anything older.
-- Changing the deduplication logic later requires a rebuild of `silver.payments`.
+- A payment is in the table once, no matter when the repeat arrives, and late data is never dropped.
+- The state holds one id per payment, about 360,000 for a simulated month. This would not work for real UPI,
+  which is over 25 billion payments a month. There I'd use a window on arrival time, plus a merge on `txn_id`
+  for anything older.
+- If the deduplication logic changes, `silver.payments` has to be rebuilt.

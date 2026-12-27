@@ -1,8 +1,8 @@
-"""Ask a language model for a short summary of each high-risk alert, and check every answer.
+"""Asks an LLM for a short summary of each high-risk alert, and checks every answer.
 
-This runs after the pipeline and apart from it. An alert already carries its facts in plain English,
-so a slow, failing or wrong model costs the analyst nothing. Every attempt is kept in
-``gold.alert_summaries``, and only an answer that passes all checks is shown.
+This runs after the pipeline, not inside it. The alert already has its facts in plain English, so
+if the model is slow, down or wrong, the analyst can still work. Every attempt is stored in
+``gold.alert_summaries``, but only answers that pass all checks are shown.
 """
 
 import argparse
@@ -150,8 +150,8 @@ def _numbers(text: str) -> list[str]:
 def _quantities(text: str) -> list[str]:
     """Numbers with a unit, and periods such as "previous 5 minutes".
 
-    A right number can still be used wrongly: "first used 7 minutes earlier" is no reason to write
-    "in the previous 7 minutes".
+    Even a correct number can be used wrongly. "First used 7 minutes earlier" doesn't mean "in the
+    previous 7 minutes".
     """
     text = text.lower().replace(",", "")
     units = [f"{n} {unit}" for n, unit in re.findall(r"\b(\d+)[\s-](minute|hour|day|km)", text)]
@@ -166,7 +166,7 @@ def _supported(number: str, known: list[str]) -> bool:
 
 
 def problems(answer: str | None, facts: list[str]) -> list[str]:
-    """Everything wrong with an answer. Empty means it may be shown."""
+    """Everything that's wrong with an answer. If the list is empty, it can be shown."""
     try:
         parsed = json.loads(answer or "")
         summary, pattern = parsed["summary"].strip(), parsed["likely_pattern"]
@@ -268,7 +268,7 @@ def pending(spark: SparkSession, layout: Layout, limit: int) -> list:
 
 
 def ask(spark: SparkSession, prompts: dict[str, str], model: str) -> dict[str, tuple]:
-    """Answer and error for each prompt. A failed call becomes an error, never an exception."""
+    """Answer and error for each prompt. A failed call returns an error and doesn't raise."""
     if not re.fullmatch(r"[\w.\-]+", model):
         raise ValueError(f"Invalid model name: {model!r}")
     call = f"""ai_query('{model}', prompt, failOnError => false,
@@ -292,7 +292,7 @@ def summarise(spark: SparkSession, layout: Layout, limit: int, model: str, ask=a
     prompts, blocked = {}, set()
     for alert in alerts:
         prompts[alert.txn_id] = make_prompt(alert.facts, alert.last_problems)
-        # The facts are built without personal data. This is a second lock on the same door.
+        # There shouldn't be any personal data in the facts, but check again before anything is sent
         text = " ".join(alert.facts).lower()
         if PERSONAL.search(text) or alert.payer_vpa in text or alert.payee_vpa in text:
             blocked.add(alert.txn_id)

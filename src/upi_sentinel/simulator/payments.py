@@ -1,4 +1,4 @@
-"""Honest behaviour for one day, including honest payments that look like fraud."""
+"""Honest payments for one day, including some that look like fraud."""
 
 import random
 from datetime import date, datetime, time, timedelta
@@ -47,7 +47,7 @@ def make_payment(
 
 
 def round_amount(rng: random.Random, amount: float) -> float:
-    """People send each other round numbers more often than not."""
+    """People mostly send each other round numbers."""
     step = rng.choice([1, 10, 50, 100, 100])
     return max(step, round(amount / step) * step)
 

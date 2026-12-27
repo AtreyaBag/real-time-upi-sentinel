@@ -1,7 +1,8 @@
-"""Fraud features for one payment, computed only from payments made strictly before it.
+"""Fraud features for one payment, using only payments made strictly before it.
 
-This is plain Python with no Spark, so the stream, the tests and the model all share one definition.
-Times are epoch milliseconds. ``None`` means unknown, for example no earlier payment.
+No Spark in here, so the stream, the tests and the training data can all use the same functions.
+Times are epoch milliseconds, and ``None`` means unknown, for example if there's no earlier
+payment.
 """
 
 import math
@@ -106,7 +107,7 @@ def payer_features(now: Sent, sent: Iterable[Sent], received: Iterable[Received]
     mean = sum(logs) / len(logs)
     if len(logs) >= 5:
         spread = math.sqrt(sum((x - mean) ** 2 for x in logs) / len(logs))
-        # A floor, so a customer who always pays the same amount does not get a huge score
+        # Without a minimum, somebody who always pays the same amount would get a huge score
         features["amount_zscore"] = (math.log(now.amount) - mean) / max(spread, 0.3)
     same_device = [p.ts for p in past if p.device == now.device]
     features |= {

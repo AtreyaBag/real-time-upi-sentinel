@@ -1,4 +1,4 @@
-"""How events reach the lakehouse: late, twice or broken, in small files."""
+"""Writes the events as small files, some of them late, twice or broken."""
 
 import json
 import random
@@ -164,7 +164,7 @@ def run(
             sleep(max(0.0, (due - now()).total_seconds()))
         _write_lines(landing / feed / f"{feed}-{stamp}-{bucket:06d}.jsonl", records)
 
-    # Answers for scoring. The pipeline must never read this folder.
+    # The answers. The pipeline must never read this folder.
     _write_lines(landing / "labels" / f"labels-{stamp}.jsonl", labels)
 
     manifest = {

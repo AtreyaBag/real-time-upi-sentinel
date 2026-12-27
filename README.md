@@ -1,43 +1,46 @@
 # UPI Sentinel
 
-A real-time fraud lakehouse for UPI payments, deployed on Databricks to dev and prod.
+A UPI payment settles in seconds, but a lot of fraud checks still run as a batch job the next day. By then the
+money is gone.
 
-UPI payments settle in seconds, but many fraud checks run as next-day batch jobs. UPI Sentinel scores a
-payment seconds after it was made, explains in plain English why it looks like fraud, and gives an
-analyst a queue to decide on. All data is synthetic, and every fraud in it is labelled, so the results
-can be measured.
+UPI Sentinel scores a payment within seconds, says in plain English what looks wrong with it, and puts it in a
+queue where an analyst can block or clear it. It runs on Databricks Free Edition, with separate dev and prod.
 
-![An analyst blocks one alert and passes on another](docs/images/review-app.gif)
+There's no real payment data in here. I wrote a simulator that plants five kinds of fraud and labels them, so I
+can check how much of it the system actually catches.
 
-## Results
+![Blocking one alert and escalating the next](docs/images/review-app.gif)
 
-| | Result | Source |
+## How well does it work?
+
+| | Result | Details |
 |---|---|---|
-| The model, on 7 later days that it never saw | 90% of what it flags is fraud, and it catches 90% of all fraud | [Model](docs/fraud.md#results) |
-| The same in 7 trials with other months and worlds | 80 to 94%, and 90 to 95% | [Repeats](docs/fraud.md#in-other-months-and-other-worlds) |
-| Four simple rules instead of the model | 52%, and 56% | [Model](docs/fraud.md#results) |
-| From payment to score, live | 33 seconds (median), 95% within 50 | [Latency](docs/fraud.md#time-from-payment-to-score) |
-| Payments sent to a language model | 0.7%, for about 1 US dollar in a month of 359,370 payments, at list price | [Cost](docs/gold.md#cost) |
-| AI summaries read one by one | 100, none of them wrong | [Error rate](docs/gold.md#how-often-a-summary-is-wrong) |
-| Personal data that an analyst can see | None, in 121 checks | [Masking](docs/governance.md#results-on-databricks) |
-| Checks on the data after every deploy | 57, all passed in dev and prod | [Delivery](docs/delivery.md#results) |
+| Model, tested on the 7 days after its training data | 90% of what it flags is fraud, and it catches 90% of all fraud | [Model](docs/fraud.md#results) |
+| Same thing, repeated on 7 other months and simulated worlds | 80 to 94%, and 90 to 95% | [Repeats](docs/fraud.md#was-it-just-a-lucky-month) |
+| Four simple rules, for comparison | 52%, and 56% | [Model](docs/fraud.md#results) |
+| Time from payment to score, live | 33 seconds (median), 95% within 50 | [Latency](docs/fraud.md#time-from-payment-to-score) |
+| Payments that get an AI summary | 0.7%, about 1 US dollar for a month of 359,370 payments at list price | [Cost](docs/gold.md#cost) |
+| AI summaries that were wrong, in a sample of 100 | None | [Error rate](docs/gold.md#how-often-is-a-summary-wrong) |
+| Personal data an analyst can get at | None that my 121 checks could find | [Masking](docs/governance.md#results-on-databricks) |
+| Data checks after every deploy | 57, all green in dev and prod | [Delivery](docs/delivery.md#results) |
 
-Spark tuning, measured on 100 million payments with open-source Spark. Why each change works, and what did
-not help, is in the [tuning report](docs/tuning.md).
+Free Edition doesn't let you touch most Spark settings, so for the tuning part I ran open-source Spark in Docker
+on 100 million payments. The [write-up](docs/tuning.md) has the query plans, and also the things I tried that
+didn't help.
 
-| Change | Before | After | Source |
+| What I changed | Before | After | Details |
 |---|---|---|---|
-| Let Spark split a merchant with half of all payments | 76 s | 54 s | [Skew](docs/tuning.md#1-one-merchant-with-half-of-all-payments) |
-| Broadcast a small table instead of sorting both | 58 s | 21 s | [Joins](docs/tuning.md#2-which-join) |
+| One merchant has half of all payments: let Spark split it | 76 s | 54 s | [Skew](docs/tuning.md#1-one-merchant-with-half-of-all-payments) |
+| Broadcast the small table instead of a sort-merge join | 58 s | 21 s | [Joins](docs/tuning.md#2-which-join) |
 | Compact 20,000 small files into 44 | 23 s | 11 s | [Small files](docs/tuning.md#4-small-files) |
-| Cluster by customer to find one customer | 11.4 s | 1.2 s | [Data skipping](docs/tuning.md#5-which-files-can-be-skipped) |
-| Replace a Python function with built-in SQL | 58 s | 24 s | [Functions](docs/tuning.md#6-python-or-built-in-functions) |
+| Look up one customer: cluster the table by customer | 11.4 s | 1.2 s | [Data skipping](docs/tuning.md#5-which-files-can-be-skipped) |
+| Python UDF rewritten as built-in SQL | 58 s | 24 s | [Functions](docs/tuning.md#6-python-or-built-in-functions) |
 
-**What these numbers do not show:** how the model would do on real fraud. On a new simulated world it
-still catches 80%, but one fraud pattern drops
-[from 97% to 40%](docs/fraud.md#on-customers-and-scammers-it-has-never-seen). The 33 seconds were measured
-with the pipeline running all the time. To save quota it normally runs only when started, and then takes
-[about 4 minutes](docs/fraud.md#limits).
+A word of caution about these numbers. It's simulated fraud, so they tell you the system works, not how it would
+do at a bank. When I tested the model on a world it had never seen, it still caught 80% of the fraud, but one
+pattern (collect-request scams) fell [from 97% to 40%](docs/fraud.md#a-world-it-has-never-seen). And the 33 seconds
+need the pipeline running all the time. I normally start it only when I need it, to save quota, and then a run
+takes [about 4 minutes](docs/fraud.md#limits).
 
 ## How it works
 
@@ -66,28 +69,30 @@ flowchart TB
   lakehouse --> govern[govern<br>masks and checks] --> results[(ops.check_results)] --> monitoring[monitoring<br>dashboard]
 ```
 
-Everything in the diagram is deployed from this repository, once for each target: `dev`, `test` and
-`prod` each have a catalog of their own. GitHub Actions tests every change, deploys it to dev, loads a
-day of payments, checks the result and then [waits for a person](docs/delivery.md) before prod.
+Everything in the diagram comes out of this repo. There are three copies, `dev`, `test` and `prod`, each in its own
+catalog. When I push to `main`, GitHub Actions runs the tests, deploys to dev, loads a day of payments there and
+checks the result. Prod then [waits for me to approve it](docs/delivery.md).
 
-[Architecture](docs/architecture.md) lists every job and table, and goes through one payment from start
-to end. The main decisions, each with the options that lost:
+[Architecture](docs/architecture.md) follows one payment through the whole thing and lists every job and table.
+These are the decisions that shaped it most. Each link also covers the options I dropped:
 
 | Question | Answer |
 |---|---|
 | How does a payment know its account's past? | [Recent payments are kept in Spark state](docs/adr/0003-keep-recent-payments-in-state.md) |
-| Who decides, the model or the rules? | [The model decides, the rules explain](docs/adr/0004-model-decides-rules-explain.md) |
-| What if the language model is wrong, or down? | [Every alert is complete without it, and code checks each answer](docs/adr/0005-ai-summaries-beside-the-pipeline.md) |
-| What if two analysts decide at once, or the connection breaks? | [Postgres enforces one decision for each version](docs/adr/0006-decisions-in-postgres.md) |
-| What if somebody adds a column with personal data? | [A scan finds it, and analysts lose access until it is tagged](docs/adr/0007-mask-by-tag.md) |
+| Model or rules? | [The model decides, the rules explain](docs/adr/0004-model-decides-rules-explain.md) |
+| What if the LLM is wrong, or down? | [Alerts don't depend on it, and code checks every answer](docs/adr/0005-ai-summaries-beside-the-pipeline.md) |
+| What if two analysts pick the same alert? | [Postgres lets only the first one through](docs/adr/0006-decisions-in-postgres.md) |
+| What if someone adds a column with personal data? | [A scan finds it and analysts lose access until it's tagged](docs/adr/0007-mask-by-tag.md) |
 | Who may deploy to prod? | [Only GitHub, after an approval](docs/adr/0008-deploy-from-github.md) |
 
-![The data quality page of the monitoring dashboard, in dev](docs/images/dashboard.png)
+This is the data quality page of the monitoring dashboard in dev:
 
-## Try it on your computer
+![Data quality page of the dashboard](docs/images/dashboard.png)
 
-You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Java 17, Postgres 16 or later,
-and Chrome. uv brings Python.
+## Try it on your laptop
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/), Java 17, Postgres 16 or newer and
+Chrome. Python comes with uv.
 
 ```bash
 # macOS
@@ -104,37 +109,40 @@ git clone https://github.com/AtreyaBag/real-time-upi-sentinel.git
 cd real-time-upi-sentinel
 uv sync
 
-uv run tools/local_demo.py                                    # the review app, with 8 example alerts
-uv run simulate --output ./out --start 2026-12-01 --days 1    # a day of payments, as files
+uv run tools/local_demo.py                                    # the review app with 8 sample alerts
+uv run simulate --output ./out --start 2026-12-01 --days 1    # one day of payments as files
 
 uv run ruff check .
-uv run pytest -n auto                                         # Spark, Postgres and the page in Chrome
+uv run pytest -n auto                                         # takes a few minutes
 ```
 
 ## Run it on Databricks
 
-It fits in the [Free Edition](https://www.databricks.com/learn/free-edition), which costs nothing.
-[Setup](docs/setup.md) goes from an empty workspace to deploys from GitHub. The [demo](docs/demo.md)
-then walks through the running system.
+The [Free Edition](https://www.databricks.com/learn/free-edition) is enough, and it's free. [Setup](docs/setup.md)
+takes you from an empty workspace to deploys from GitHub, and the [demo](docs/demo.md) is a tour of the running
+system.
 
-## Repository
+## What's where
 
 | Path | Contents |
 |---|---|
-| `databricks.yml`, `resources/` | The bundle: targets, jobs, the pipeline, storage, the app and the dashboard |
+| `databricks.yml`, `resources/` | The Databricks bundle: targets, jobs, pipeline, storage, app and dashboard |
 | `pipelines/` | The Lakeflow pipeline |
-| `src/upi_sentinel/` | The logic, as a Python package with tests |
+| `src/upi_sentinel/` | Most of the logic, as a normal Python package |
 | `app/` | The review app: FastAPI and one page |
 | `dashboards/` | The monitoring dashboard |
-| `benchmarks/` | The Spark tuning experiments and their raw results |
-| `tests/` | Local tests, and those that run on Databricks in `tests/databricks/` |
-| `tools/` | The local demo, and the test of the model on a new simulated world |
-| `probes/` | Small checks of what the workspace supports |
+| `benchmarks/` | Spark tuning experiments and their raw results |
+| `tests/` | Local tests. The ones in `tests/databricks/` run on Databricks |
+| `tools/` | The local demo, and a test of the model on new simulated worlds |
+| `probes/` | Quick checks of what the workspace can do |
 
-| To read about | See |
-|---|---|
-| The whole | [Architecture](docs/architecture.md), [decisions](docs/adr/), [definition of done](docs/definition-of-done.md) |
-| The data | [Simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md), [features, rules and model](docs/fraud.md), [alerts and gold](docs/gold.md) |
-| Its use | [Review app](docs/review-app.md), [who sees what](docs/governance.md), [monitoring](docs/monitoring.md) |
-| Its operation | [Setup](docs/setup.md), [demo](docs/demo.md), [delivery](docs/delivery.md), [platform checks](docs/platform-checks.md) |
-| Spark | [Tuning report](docs/tuning.md) |
+More to read:
+
+- The big picture: [architecture](docs/architecture.md), [design decisions](docs/adr/) and the
+  [checklist](docs/definition-of-done.md) I used to call a part finished
+- The data: [simulator](docs/simulator.md), [bronze and silver](docs/lakehouse.md),
+  [fraud features and model](docs/fraud.md), [alerts and gold](docs/gold.md)
+- Using it: [review app](docs/review-app.md), [who sees what](docs/governance.md), [monitoring](docs/monitoring.md)
+- Running it: [setup](docs/setup.md), [demo](docs/demo.md), [delivery](docs/delivery.md),
+  [what Free Edition can and can't do](docs/platform-checks.md)
+- [Spark tuning](docs/tuning.md)

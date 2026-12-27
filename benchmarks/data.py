@@ -1,7 +1,7 @@
 """The benchmark data: 30 days of payments in the shape of the project's silver tables.
 
-Every value is calculated from the row number, so any machine makes the same rows. Payments arrive
-in the order of time, as they do in the real pipeline.
+Every value is calculated from the row number, so you get the same rows on any machine. Payments are
+in the order of time, like in the real pipeline.
 """
 
 from pyspark.sql import DataFrame, SparkSession
@@ -16,7 +16,7 @@ def sizes(rows: int) -> dict[str, int]:
 
 
 def _part(key: str) -> str:
-    """A number from 0 to 1 that looks random but depends only on the row."""
+    """Looks random, from 0 to 1, but depends only on the row."""
     return f"(pmod(xxhash64(id, '{key}'), 1000003) / 1000003D)"
 
 

@@ -1,4 +1,4 @@
-"""Feature rules on single payments, with every window tested exactly on its edge."""
+"""Features of single payments, with every window tested right at its edge."""
 
 import math
 

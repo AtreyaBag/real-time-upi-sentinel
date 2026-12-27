@@ -1,8 +1,8 @@
-"""Move the analysts' decisions to the lakehouse, and alerts to the review app's database.
+"""Copies decisions to the lakehouse, and alerts to the review app's database.
 
-Decisions go to ``silver.decisions``, where the latest one for each payment becomes its label.
-Alerts come from ``gold.alert_details``. Publishing them changes only what an alert says, never what
-analysts decided. A run that finds nothing new changes nothing.
+Decisions go to ``silver.decisions``, and the latest one for a payment is its label. Alerts come
+from ``gold.alert_details``. Publishing an alert again can change its text, but never a decision.
+If there's nothing new, nothing changes.
 """
 
 import argparse
@@ -61,7 +61,7 @@ def content(details: DataFrame) -> DataFrame:
 def connect(endpoint: str, database: str, wait: float = 60) -> psycopg.Connection:
     """Log in to Lakebase as whoever runs this.
 
-    A database that is switched off is enabled first, and a sleeping one gets time to wake up.
+    If the database is switched off, it's enabled first. A sleeping one gets time to wake up.
     """
     from databricks.sdk import WorkspaceClient
     from databricks.sdk.common.types.fieldmask import FieldMask
@@ -93,7 +93,7 @@ def set_up(connection: psycopg.Connection, app_role: str = "") -> None:
     with connection.transaction():
         connection.execute(files(__package__).joinpath("review_queue.sql").read_text())
         if app_role:
-            # Databricks lets an app create its own schemas, which this one has no use for
+            # Databricks lets an app create schemas, but this one doesn't need that
             connection.execute(
                 sql.SQL("REVOKE CREATE ON DATABASE {} FROM {}").format(
                     sql.Identifier(connection.info.dbname), sql.Identifier(app_role)
@@ -119,7 +119,7 @@ def publish(rows: DataFrame, connection: psycopg.Connection) -> dict[str, int]:
         sql.SQL("{0} = excluded.{0}").format(sql.Identifier(n)) for n in names[1:]
     )
     with connection.transaction():
-        # Two runs at the same time would undo each other's work
+        # Two runs at the same time would undo each other's changes
         connection.execute("SELECT pg_advisory_xact_lock(hashtext('review.publish'))")
         known = dict(connection.execute("SELECT txn_id, content_key FROM review.alerts").fetchall())
         keys = {r.txn_id: r.content_key for r in rows.select("txn_id", "content_key").collect()}
@@ -181,8 +181,8 @@ def prepare(spark: SparkSession, layout: Layout) -> None:
 def collect(spark: SparkSession, layout: Layout, connection: psycopg.Connection) -> int:
     """Copy decisions that the lakehouse does not have yet. Returns how many.
 
-    All of them are read each time. People decide slowly, so there are few, and a filter on time or
-    on a sequence could miss a decision that was committed late.
+    Reads all of them every time. There are never many, and a filter on time or on a sequence could
+    miss a decision that was committed late.
     """
     with connection.transaction():
         found = connection.execute(
@@ -200,7 +200,7 @@ def collect(spark: SparkSession, layout: Layout, connection: psycopg.Connection)
 
 
 def problems(spark: SparkSession, layout: Layout, connection: psycopg.Connection) -> list[str]:
-    """What does not add up between the queue and the lakehouse, after a run."""
+    """Everything that doesn't match between the queue and the lakehouse."""
     found = []
     ids = "SELECT decision_id::text FROM review.decisions"
     stored = {name for (name,) in connection.execute(ids).fetchall()}

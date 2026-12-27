@@ -1,4 +1,4 @@
-"""Run variants of one query in turn, check that they return the same, and keep what Spark did."""
+"""Runs the variants of a query, checks that they return the same, and saves what Spark did."""
 
 import json
 import statistics
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from pyspark.sql import DataFrame, SparkSession
 
-# The whole answer in one row: how many rows, and a fingerprint that changes if any value does
+# Number of rows, plus a hash that changes if any value does
 RESULT = "SELECT count(*) AS rows, bit_xor(xxhash64(*)) AS fingerprint FROM ({query})"
 
 
@@ -64,7 +64,7 @@ def _get(spark: SparkSession, path: str):
 
 def stages_of(spark: SparkSession, group: str) -> list[dict]:
     """What the Spark UI knows about each stage that ran for one query."""
-    time.sleep(1)  # The UI hears of a finished stage a moment later
+    time.sleep(1)  # The UI lags a moment behind
     jobs = [job for job in _get(spark, "jobs") if job.get("jobGroup") == group]
     wanted = {stage for job in jobs for stage in job["stageIds"]}
     found = []
@@ -91,7 +91,7 @@ def stages_of(spark: SparkSession, group: str) -> list[dict]:
 
 
 def _scans(plan) -> dict[str, int]:
-    """Files and bytes that the plan's table scans really read."""
+    """Files and bytes that the table scans in the plan have read."""
     totals = {"files": 0, "bytes": 0}
 
     def visit(node):
@@ -127,7 +127,7 @@ def run_once(spark: SparkSession, variant: Variant, group: str) -> dict:
     before = {key: spark.conf.get(key, None) for key in variant.settings}
     for key, value in variant.settings.items():
         spark.conf.set(key, str(value))
-    spark.sparkContext._jvm.System.gc()  # So that no run pays for the garbage of the one before
+    spark.sparkContext._jvm.System.gc()  # Otherwise a run pays for the garbage of the previous one
     spark.sparkContext.setJobGroup(group, variant.name)
     try:
         frame: DataFrame = spark.sql(RESULT.format(query=variant.query))
@@ -154,7 +154,7 @@ def compare(
 ) -> list[dict]:
     """Time every variant ``runs`` times, after one round that does not count.
 
-    Each round starts with another variant, so that none always profits from what ran before it.
+    Each round starts with a different variant, so none of them always runs on a warm cache.
     """
     times = {variant.name: [] for variant in variants}
     last, answers, shuffle = {}, {}, 0

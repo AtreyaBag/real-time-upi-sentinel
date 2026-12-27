@@ -1,4 +1,4 @@
-"""Bronze to silver logic as plain DataFrame functions, so it can be tested without Databricks."""
+"""Bronze to silver, as plain DataFrame functions so I can test them without Databricks."""
 
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
@@ -38,7 +38,7 @@ def quarantined(checked: DataFrame, feed: Feed) -> DataFrame:
 def drop_repeats(payments: DataFrame) -> DataFrame:
     """Keep the first arrival of each payment, however late a repeat comes.
 
-    There is deliberately no watermark, so the stream remembers every txn_id. See ADR 2.
+    No watermark on purpose, so the stream remembers every txn_id. See ADR 2.
     """
     return payments.dropDuplicates(["txn_id"])
 

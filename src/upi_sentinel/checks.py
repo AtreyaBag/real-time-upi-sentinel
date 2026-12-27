@@ -1,6 +1,6 @@
-"""Reconcile bronze, silver and the simulator's manifests. Fails if any row is unaccounted for.
+"""Compares bronze and silver with the simulator's manifests, and fails if a row is missing.
 
-Each check is a query that returns the number of problems, so 0 means it passed.
+Each check is a query that counts problems, so 0 means it passed.
 """
 
 import argparse

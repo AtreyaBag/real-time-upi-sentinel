@@ -1,4 +1,4 @@
-"""Check alerts, summaries and gold totals. Fails if anything is missing or does not add up."""
+"""Checks alerts, summaries and gold totals, and fails if something is missing or doesn't add up."""
 
 import argparse
 

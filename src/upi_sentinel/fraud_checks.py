@@ -1,6 +1,6 @@
-"""Check the features and scores. Fails if one is missing, unexplained or wrong.
+"""Checks the features and scores, and fails if one is missing, wrong or has no reason.
 
-With --compare-batch, every streamed feature is also compared with a separate batch calculation.
+With --compare-batch it also compares every feature from the stream with the batch version.
 """
 
 import argparse
@@ -11,7 +11,8 @@ from . import batch_features, checks, fraud_rules
 from .config import Layout
 from .streaming import FEATURES
 
-# What each reason claims, written apart from the scoring code so the two check each other
+# What each reason claims. Written separately from the scoring code, so one can catch mistakes in
+# the other
 CLAIMS = fraud_rules.RULES | {
     "LARGE_AMOUNT": "amount >= 5000 OR amount_zscore >= 1.5 OR amount_vs_max >= 1",
     "FAST_PAYMENTS": "sent_60m >= 3 OR minutes_since_last < 5",

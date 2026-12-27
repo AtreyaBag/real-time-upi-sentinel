@@ -1,7 +1,7 @@
-"""The simulated population: customers, merchants, and how they change over time.
+"""The customers and merchants, and how they change over time.
 
-Everything is a pure function of the seed. Two runs over neighbouring time windows therefore see
-the same customers, devices and profile history without storing any state between runs.
+Everything depends only on the seed. So two runs one after the other see the same customers,
+devices and profile history, and nothing has to be stored in between.
 """
 
 import math
@@ -96,7 +96,7 @@ class Customer:
 
 
 def rng_for(seed: int, *key: object) -> random.Random:
-    """An independent random stream per purpose, so one part can change without moving the rest."""
+    """One random generator per purpose, so I can change one part without changing the rest."""
     return random.Random(":".join(map(str, (seed, *key))))
 
 

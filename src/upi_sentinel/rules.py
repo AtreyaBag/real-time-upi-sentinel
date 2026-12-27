@@ -1,6 +1,6 @@
-"""Data-quality rules as SQL expressions over typed columns. A row must pass every rule.
+"""Data quality rules, as SQL on the typed columns. A row has to pass all of them.
 
-A rule that evaluates to NULL counts as failed, so a missing value can never slip through.
+NULL counts as failed, so a missing value can't slip through.
 """
 
 VPA = "RLIKE '^[^@ ]+@[^@ ]+$'"
@@ -9,7 +9,7 @@ PAYMENT_RULES = {
     "parseable": "_corrupt_record IS NULL",
     "has_txn_id": "txn_id <> ''",
     "valid_event_ts": "event_ts IS NOT NULL",
-    # Small clock differences are normal. A payment from tomorrow is not.
+    # Clocks can be a bit off, but not by a day
     "not_in_the_future": "event_ts <= _ingested_at + INTERVAL 10 MINUTES",
     # Rs 10 lakh is the highest UPI limit for any category
     "valid_amount": "amount > 0 AND amount <= 1000000",
@@ -20,7 +20,7 @@ PAYMENT_RULES = {
     "known_txn_type": "txn_type IN ('PAY', 'COLLECT')",
     "known_payee_type": "payee_type IN ('PERSON', 'MERCHANT')",
     "known_status": "status IN ('SUCCESS', 'FAILED')",
-    # A payment without a location is allowed. Half a location, or an impossible one, is not.
+    # No location is fine. Half of one, or an impossible one, isn't
     "valid_location": "(lat IS NULL AND lon IS NULL)"
     " OR (lat BETWEEN -90 AND 90 AND lon BETWEEN -180 AND 180)",
 }

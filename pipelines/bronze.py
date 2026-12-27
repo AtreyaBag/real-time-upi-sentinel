@@ -1,4 +1,4 @@
-"""Bronze: every row exactly as it arrived, as text, plus when and from which file."""
+"""Bronze: every row as text, exactly as it arrived, plus the time and the file."""
 
 from pyspark import pipelines as dp
 from pyspark.sql import functions as F

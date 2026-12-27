@@ -1,9 +1,9 @@
 """Open the review app on your own computer, with eight example alerts: `uv run tools/local_demo.py`
 
-It needs Postgres 16 or later, but neither Databricks nor Java. The app, the database rules and the
-templates that write the facts are the deployed ones. The payments are made up. No language model is
-called: the first summary is one that it wrote earlier, the other alerts show their facts instead.
-Everything is deleted when it stops.
+You only need Postgres 16 or later, no Databricks and no Java. The app, the database rules and the
+templates for the facts are the same as in the deployed version, but the payments are made up. It
+doesn't call an LLM. The first alert has a summary from an earlier run, and the others just show
+their facts. Everything is deleted when you stop it.
 """
 
 import os

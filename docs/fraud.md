@@ -1,6 +1,6 @@
-# Features, rules and model
+# Fraud features, rules and model
 
-The `lakehouse` pipeline scores every payment in `silver.payments_enriched`.
+This is the part of the `lakehouse` pipeline that gives every payment in `silver.payments_enriched` a score.
 
 ```mermaid
 flowchart LR
@@ -13,7 +13,7 @@ flowchart LR
 
 | Table | One row is |
 |---|---|
-| `silver.payment_features` | What was known about a payment at that moment, from earlier payments only |
+| `silver.payment_features` | What we knew about a payment at that moment, from earlier payments only |
 | `silver.payment_scores` | Its risk score, whether it is flagged, the rules it hit, the reasons and the model version |
 
 ```bash
@@ -21,14 +21,13 @@ databricks bundle run refresh_lakehouse -t test -p upi-sentinel  # score new pay
 databricks bundle run train_model -t test -p upi-sentinel        # check features, train, score
 ```
 
-Run `refresh_lakehouse` once before the first `train_model`, because training needs the features. Until
-a model exists there is no score table. Labels are read only by training, never by the pipeline.
+Run `refresh_lakehouse` once before the first `train_model`, because training needs the features. There's no
+score table until a model exists. Only training reads the labels, the pipeline never does.
 
 ## Results
 
-The model trains on days 8 to 18, picks its threshold on the next 5 days, and is tested on the last 7.
-The first 7 days are left out, because accounts have no history yet. On the 84,190 payments and 706
-frauds of the test days:
+The model trains on days 8 to 18, picks its threshold on the next 5 days and is tested on the last 7. I skip the
+first week, because accounts have no history yet. The test days have 84,190 payments, 706 of them fraud:
 
 | | Flagged | Precision | Recall |
 |---|---|---|---|
@@ -44,12 +43,13 @@ frauds of the test days:
 | `mule_account` | 79.3% | 78.3% | 78.3% |
 | `rapid_burst` | 87.4% | 64.3% | 64.3% |
 
-The first payments of a burst or a mule account look normal, so part of those patterns cannot be caught.
+It will never catch all of `rapid_burst` and `mule_account`. The first few payments of a burst look like any other
+payment.
 
-### In other months and other worlds
+### Was it just a lucky month?
 
-One month could be a lucky one. `uv run tools/new_world.py --repeat` trains and tests again on seven months
-of simulated payments, each time in the same way:
+I wondered about that too. `uv run tools/new_world.py --repeat` trains and tests the same way on seven simulated
+months:
 
 | World and first day | Precision | Recall |
 |---|---|---|
@@ -61,47 +61,48 @@ of simulated payments, each time in the same way:
 | 10, 22 November | 93.8% | 93.6% |
 | 11, 22 November | 94.3% | 93.8% |
 
-So recall is about 90% or more every time, but precision moves between 80% and 94%. The threshold is chosen
-for 90% precision on only 5 days, with 440 frauds in dev, and does not always hold on the next 7. More days
-to choose it on should make it steadier, which has not been tried.
+Recall is about 90% or better every time. Precision isn't that stable, it moves between 80% and 94%. The threshold
+is picked for 90% precision on only 5 days, with 440 frauds in dev, and that doesn't always hold for the next 7. I'd
+try more days for picking it, but haven't yet.
 
-### On customers and scammers it has never seen
+### A world it has never seen
 
-The test days come from the same simulated world, with the same few scam merchants. `uv run
-tools/new_world.py` trains on one world and tests on another. It runs outside Databricks, so its
-training figures differ slightly from those above.
+The test days above still come from the same simulated world, with the same few scam merchants. So `uv run
+tools/new_world.py` trains on one world and tests on another. It runs outside Databricks, which is why the first
+row is slightly different from the table above.
 
 | | Precision | Recall |
 |---|---|---|
 | Later days, same world | 89.7% | 89.5% |
 | New world | 97.1% | 80.3% |
 
-Four patterns hold up. **`collect_scam` drops from 97% to 40%**: training has only three scam merchants, all
-under 40 days old, so the model misses scammers that are a little older. It needs more examples, or a
-feature about the merchant's other customers. This was not tuned away, because the new world would then
-no longer be an honest test.
+Four of the patterns hold up. **`collect_scam` doesn't, it drops from 97% to 40%.** The training data has only three
+scam merchants, all less than 40 days old, so the model misses scammers who are a bit older. It needs more
+examples, or a feature about the merchant's other customers. I left it like this on purpose: if I tuned the model
+until the new world looked good, it wouldn't be a new world any more.
 
-## Why the features can be trusted
+## Can the features be trusted?
 
-- **Nothing from the future.** Every window ends strictly before the payment. Two payments at the same
-  moment do not see each other. The payment's own success or failure is not a feature.
-- **Calculated twice.** [`batch_features.py`](../src/upi_sentinel/batch_features.py) computes the same
-  features as SQL windows, sharing no code with the stream. All 359,370 payments in dev match. When data
-  arrived in steps in test, 5 of 10,227 differed, each because a payment arrived late. After a rebuild
-  none did.
-- **One definition.** Training reads the table that the stream wrote, so the model is trained on exactly
-  what it will see.
+The classic mistake here is to use something that wasn't known yet when the payment was made. So every window ends
+strictly before the payment, two payments at the same moment don't see each other, and whether the payment itself
+went through is not a feature.
+
+To check the stream, [`batch_features.py`](../src/upi_sentinel/batch_features.py) calculates the same features a
+second time as SQL windows, without sharing any code. All 359,370 payments in dev match. In test, where the data came
+in steps, 5 of 10,227 were different, each because a payment arrived late. After a rebuild there were none.
+
+Training reads the table that the stream wrote. So the model learns from exactly the numbers it will see later.
 
 ## Rules and reasons
 
-Rules and their limits are in [`fraud_rules.py`](../src/upi_sentinel/fraud_rules.py). The model decides
-and the rules explain, see [ADR 4](adr/0004-model-decides-rules-explain.md). All 2,938 flagged payments
-have at least one reason, and the check job tests that every reason is true for its payment.
+The rules and their limits are in [`fraud_rules.py`](../src/upi_sentinel/fraud_rules.py). The model decides and the
+rules explain ([ADR 4](adr/0004-model-decides-rules-explain.md) says why). All 2,938 flagged payments have at least
+one reason, and the check job tests that every reason is true for its payment.
 
 ## Time from payment to score
 
-A typical live payment has its score **33 seconds** after it was made, and 95% within 50 seconds.
-Measured in one 10-minute run in the test target, with 1,560 payments at about 150 a minute:
+Usually **33 seconds**, and 95% of payments have their score within 50. I measured this in one 10-minute run in the
+test target, with 1,560 payments at about 150 a minute:
 
 | Seconds | Median | 95% within | 99% within |
 |---|---|---|---|
@@ -110,14 +111,13 @@ Measured in one 10-minute run in the test target, with 1,560 payments at about 1
 | Bronze to saved score | 16.6 | 38.5 | 58.5 |
 | **Payment to score** | **32.6** | **50.4** | **75.6** |
 
-Another 19 payments, which the simulator delivers late on purpose, were scored about 25 seconds after
-their file arrived.
+The simulator also delivered 19 payments late on purpose. They were scored about 25 seconds after their file arrived.
 
-The first run took 99 seconds (median), of which 55 were in the two stateful steps, although a batch held
-at most 150 payments. Each batch saves every state partition, even an empty one. Eight partitions
-instead of the default cut those steps to 7 seconds, with identical results.
+My first run was much slower, 99 seconds (median). 55 of them went into the two stateful steps, although a batch had
+150 payments at most. It turned out that every batch saves every state partition, even the empty ones. With 8
+partitions instead of the default those steps take 7 seconds, and the results are identical.
 
-To repeat it:
+To run it yourself:
 
 ```bash
 # This also starts the pipeline. Wait until it has caught up
@@ -129,8 +129,8 @@ databricks bundle deploy -t test -p upi-sentinel
 
 ## Edge cases
 
-The `edge_cases` job in the test target runs these on Databricks. All of its checks pass. Local tests cover every window and rule
-on both sides of its limit.
+The `edge_cases` job runs these on Databricks, in the test target, and all of its checks pass. The local tests cover
+each window and rule just below and just above its limit.
 
 | Case | Result |
 |---|---|
@@ -150,16 +150,16 @@ on both sides of its limit.
 
 ## Limits
 
-- The data is simulated. The results show that the system works, not how it would perform on real fraud.
-- Heavier traffic has not been measured. Eight state partitions also limit how much work runs in
-  parallel, so a larger load needs more.
-- In normal use the pipeline runs when triggered, and an update takes about 4 minutes, mostly startup.
-- A new model scores only new payments. To score old ones again, fully refresh `payment_scores`
-  and then `gold.alerts`, see [Alerts and gold](gold.md#limits).
-- Payments that are loaded before older ones keep the features they got, without that history. When
-  one day was loaded first and the 30 days before it later, the model trained on them had only 82%
-  precision, because that day looked unusual (27 December 2026). After loading older data, fully refresh the
-  pipeline before training.
-- State for the last payments of an inactive account is kept until the account is used again.
-- Leave `environment_version` unset for the pipeline. With version 5, the editable package cannot be
-  imported and the model cannot be loaded.
+- It's simulated data. This shows that the system works, not how good it would be on real fraud.
+- I haven't measured heavier traffic. Eight state partitions also limit how much can run in parallel, so more load
+  needs more of them.
+- Normally I start the pipeline when I need it. An update takes about 4 minutes, and most of that is startup.
+- A new model only scores new payments. To score old ones again, do a full refresh of `payment_scores` and then of
+  `gold.alerts`, see [Alerts and gold](gold.md#limits).
+- Load older days first. A payment that is loaded before older ones keeps the features it got, without that history.
+  I once loaded one day first and the 30 days before it afterwards, and the model trained on that had only 82%
+  precision, because that one day looked so unusual (27 December 2026). If it happens, fully refresh the pipeline
+  before training.
+- An account that isn't used any more keeps its last payments in the state.
+- Don't set `environment_version` for the pipeline. With version 5 it can't import the editable package or load the
+  model.

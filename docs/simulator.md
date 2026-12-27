@@ -1,7 +1,8 @@
 # Payment simulator
 
-Generates UPI payments with labelled fraud, so detection can be scored against known answers. It is
-plain Python with no dependencies. A month of data for 5,000 customers is about 360,000 payments.
+I couldn't use real UPI data, so I wrote a simulator. It creates payments with labelled fraud, which means I can check
+the detection against known answers. It's plain Python without any dependencies. A month for 5,000 customers is about
+360,000 payments.
 
 ```bash
 uv run simulate --output ./out --start 2026-12-01 --days 1   # local files
@@ -12,19 +13,19 @@ On Databricks, the `simulate_payments` job writes to the `landing` volume:
 
 | Folder | Contents |
 |---|---|
-| `payments/` | Payment events as JSON lines, one file per hour of arrival (10 seconds in live mode) |
+| `payments/` | Payments as JSON lines, one file per hour of arrival (10 seconds in live mode) |
 | `customers/`, `merchants/` | Profile snapshot, then each change, with a growing `version` |
-| `labels/` | Fraud answers: `txn_id`, `pattern`, `episode_id`. For scoring only, never a pipeline input |
-| `manifests/` | Row counts per run, to reconcile the bronze and silver tables against |
+| `labels/` | The answers: `txn_id`, `pattern`, `episode_id`. The pipeline never reads them |
+| `manifests/` | Row counts per run, which bronze and silver have to match |
 
 ```bash
 databricks bundle run simulate_payments -t test -p upi-sentinel
 ```
 
-The default 30-day run takes about 5 minutes on Free Edition serverless compute and writes 117 MB.
-It produced the same row, payment and fraud counts as a local run with the same seed.
+By default that's 30 days, which takes about 5 minutes on Free Edition's serverless compute and writes 117 MB. A local
+run with the same seed gave the same number of rows, payments and frauds.
 
-## Fraud patterns, and honest behaviour that looks the same
+## Fraud, and honest payments that look like it
 
 | Pattern | Fraud | Honest look-alike |
 |---|---|---|
@@ -34,19 +35,19 @@ It produced the same row, payment and fraud counts as a local run with the same 
 | `collect_scam` | A recently onboarded merchant requests money and the victim approves | Normal merchant collect requests, and new honest merchants |
 | `impossible_travel` | A payment from over 700 km away, 4 to 25 minutes after a real one | A wrong location fix |
 
-Collect requests come only from merchants, because NPCI
-[ended them between people](https://yourstory.com/2025/08/npci-to-ends-p2p-collect-requests-on-upi-by-october-amid-fraud-concerns)
-in October 2025.
+Only merchants send collect requests, because NPCI [ended them between
+people](https://yourstory.com/2025/08/npci-to-ends-p2p-collect-requests-on-upi-by-october-amid-fraud-concerns) in
+October 2025.
 
 ## Delivery problems
 
-About 1% of payments arrive 5 to 120 minutes late, 0.5% arrive twice and 0.2% are malformed (four
-kinds). From a chosen date, payments gain an `app_version` field, to exercise schema evolution.
-Malformed rows are never fraud, so every labelled payment can be scored.
+About 1% of payments arrive 5 to 120 minutes late, 0.5% arrive twice and 0.2% are broken, in four different ways.
+Broken rows are never fraud, so every labelled payment can be scored. From a date you choose, payments also get a
+new field, `app_version`, to see how the pipeline copes with it.
 
 ## How realistic is it?
 
-Measured on 30 days from 22 November 2026, with seed 7:
+I compared 30 days from 22 November 2026, with seed 7:
 
 | | Simulated | Real UPI, October 2026 |
 |---|---|---|
@@ -54,23 +55,22 @@ Measured on 30 days from 22 November 2026, with seed 7:
 | Average payment to a merchant | ₹584 | ₹603 |
 | Average payment to a person | ₹2,441 | ₹2,328 |
 
-Real figures are calculated from [published totals](https://meetanshi.com/blog/upi-statistics/).
+The real numbers are calculated from [published totals](https://meetanshi.com/blog/upi-statistics/).
 
-Fraud is 0.84% of payments. This is far above the real rate, so that there are enough examples to
-learn from.
+0.84% of the payments are fraud. That's far above the real rate, but the model needs enough examples to learn from.
 
-Four simple threshold rules (burst, fan-in, new device, travel speed) together reach 52% precision
-and 56% recall. The fraud is therefore neither trivial nor hidden, and this is the baseline for
-phase 3 to beat.
+Is the fraud too easy to find? Four simple threshold rules (burst, fan-in, new device, travel speed) together get 52%
+precision and 56% recall. So it's neither obvious nor invisible, and the model has a baseline to beat.
 
-## Design choices
+## How it works
 
-- **Everything derives from the seed.** Customer, device and profile history are functions of the
-  seed and the time, so consecutive runs agree with each other without stored state.
-- **Re-runs are safe.** The same window writes the same files with the same contents.
-- **Labels stay apart.** No field in the feeds reveals the answer, and a test checks this.
+Everything comes from the seed. A customer, their devices and the history of their profile are functions of the seed
+and the time, so two runs in a row fit together without storing anything in between. If you run the same window again,
+you get the same files with the same contents.
+
+The labels are kept apart. No field in the feeds gives the answer away, and there's a test for that.
 
 ## Limits
 
-Patterns are designed by hand, so results show that the pipeline works, not how it would perform on
-real fraud. Location is a point near the city centre, and there are no balances.
+I designed the fraud patterns by hand. So the results show that the pipeline works, not how it would do on real fraud.
+Locations are points near a city centre, and accounts have no balance.

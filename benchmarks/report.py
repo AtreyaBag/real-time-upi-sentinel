@@ -1,4 +1,4 @@
-"""Write the measured numbers into docs/tuning.md, so that no number is copied by hand.
+"""Writes the measured numbers into docs/tuning.md, so I don't have to copy them by hand.
 
 Usage: report.py. Replaces what stands between ``<!-- name -->`` and ``<!-- end -->``.
 """

@@ -1,4 +1,4 @@
-"""Masks for personal data, and the checks that find a column nobody masked."""
+"""The masks, and the scan that finds a column I forgot to mask."""
 
 import ast
 import re

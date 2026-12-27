@@ -51,7 +51,7 @@ jobs:
       - name: Show what will change
         run: databricks bundle plan -t "$TARGET"
 
-      # An app that is created while its database is off can never connect to it
+      # If the app is created while its database is off, it can never connect to it
       - name: Switch on the review database
         run: |
           state=$(databricks postgres get-endpoint "$DATABASE" -o json)
@@ -67,8 +67,8 @@ jobs:
         if: inputs.target == 'prod'
         run: databricks bundle run promote_model -t "$TARGET"
 
-      # Yesterday's simulated payments stand in for real traffic. They are the same however often
-      # this runs, so a second deploy on the same day adds nothing.
+      # There's no real traffic, so load yesterday's simulated payments. They're the same every time, so
+      # a second deploy on the same day adds nothing.
       - name: Load a day of payments
         run: |
           yesterday=$(date -u -d yesterday +%F)
@@ -78,7 +78,7 @@ jobs:
       - name: Send the alerts to the review app
         run: databricks bundle run sync_review -t "$TARGET"
 
-      # Awake it uses quota for 24 hours. Leave it on if somebody was using it.
+      # It would stay awake and use quota for 24 hours. Leave it on if it was on before.
       - name: Switch the database off again
         if: always() && env.WAS_OFF == 'true'
         run: |

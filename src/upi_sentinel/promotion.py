@@ -1,7 +1,7 @@
-"""Bring the champion model of one catalog to another, so that prod runs the model tested in dev.
+"""Copies the champion model from one catalog to another, so prod gets the model from dev.
 
-The model keeps its version tags, and a tag says where it came from. Promoting the same version
-again does nothing.
+The version tags are copied too, plus one that says where the model came from. If prod already has
+that version, nothing happens.
 """
 
 import argparse

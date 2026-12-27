@@ -71,7 +71,7 @@ CASES = [
     (COLLECT | {"merchant_age_days": 60}, []),
     (COLLECT | {"amount": 800}, []),
     (BURST | TRAVEL, ["RAPID_BURST", "IMPOSSIBLE_TRAVEL"]),
-    (dict.fromkeys(FEATURES), []),  # Unknown is never suspicious
+    (dict.fromkeys(FEATURES), []),  # Unknown values must not trigger a rule
 ]
 
 

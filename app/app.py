@@ -17,8 +17,8 @@ from store import NotReady, Rejected, Store, SwitchedOff, Unavailable, lakebase_
 
 STATIC = Path(__file__).parent / "static"
 STATUSES = Literal["OPEN", "ESCALATED", "BLOCKED", "CLEARED"]
-# 503 would be the usual answer, but Databricks Apps sends a request twice more after a 503. The app
-# has waited for the database by then already, so the analyst would wait three times as long.
+# I'd use 503 here, but Databricks Apps then repeats the request twice. We've already waited for the
+# database at this point, so the analyst would wait three times as long.
 DOWN = 500
 SECURITY = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'self'",
@@ -42,7 +42,7 @@ class Decision(BaseModel):
 
 
 def analyst(x_forwarded_email: Annotated[str | None, Header()] = None) -> str:
-    """Who is signed in. Databricks sets the header, and removes any that a browser sends."""
+    """Who is signed in. Databricks sets this header and removes any that the browser sent."""
     who = x_forwarded_email or os.getenv("LOCAL_ANALYST")
     if not who:
         raise HTTPException(401, "You are not signed in.")
@@ -63,7 +63,7 @@ def create_app(store: Store) -> FastAPI:
 
     @app.middleware("http")
     async def headers(request: Request, call_next) -> Response:
-        # A form on another site cannot send this header, so it cannot decide in an analyst's name
+        # A form on another site can't send this header, so it can't decide in an analyst's name
         if request.method == "POST" and request.headers.get("x-requested-with") != "review-app":
             return JSONResponse({"detail": "Decisions must come from this app."}, 403)
         response = await call_next(request)
@@ -93,7 +93,7 @@ def create_app(store: Store) -> FastAPI:
 
     @app.get("/healthz")
     def health() -> dict:
-        return {"status": "ok"}  # Says nothing about the database, so it never wakes it
+        return {"status": "ok"}  # Doesn't touch the database, so it never wakes it up
 
     @app.get("/api/summary")
     def summary(who: Analyst) -> dict:
@@ -119,7 +119,7 @@ def create_app(store: Store) -> FastAPI:
 
     @app.post("/api/alerts/{txn_id}/decisions")
     def decide(txn_id: str, new: Decision, who: Analyst):
-        """Answers with the alert as it is now, also when the decision was refused."""
+        """Returns the alert as it is now, even if the decision was refused."""
         try:
             store.decide(str(new.decision_id), txn_id, new.version, new.decision, new.note, who)
         except Rejected as refused:

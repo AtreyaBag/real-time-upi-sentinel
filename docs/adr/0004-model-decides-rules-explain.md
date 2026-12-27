@@ -4,8 +4,8 @@ Status: accepted, December 2026
 
 ## Context
 
-Six fixed rules and a LightGBM model both judge each payment. Rules are easy to explain but catch
-less and raise more false alarms. On the validation days:
+Every payment is judged twice, by six fixed rules and by a LightGBM model. Rules are easy to explain, but they
+catch less and raise more false alarms. On the validation days it looked like this:
 
 | Flag when | Precision | Recall |
 |---|---|---|
@@ -15,27 +15,28 @@ less and raise more false alarms. On the validation days:
 
 ## Decision
 
-- A payment is flagged when its model score reaches the threshold.
-- Rules that fire are stored for every payment. On a flagged payment they come first in
-  `reason_codes`, followed by up to three reasons from the model.
-- The model's reasons are its own feature contributions (SHAP values from LightGBM), grouped into
-  terms an analyst understands. A term is given only if it is true for that payment. If none is, the
-  reason is `UNUSUAL_COMBINATION`, so every flag has a reason even when no rule fired.
-- The threshold is the lowest score that keeps 90% precision on the validation days.
-- A new model becomes the `champion` only if it beats the simple baseline rules on the test days.
+- Only the model flags a payment, when the score reaches the threshold.
+- Rules that fire are stored for every payment. On a flagged one they come first in `reason_codes`, followed by
+  up to three reasons from the model.
+- The model's reasons are its feature contributions (SHAP values from LightGBM), grouped into words an analyst
+  understands. A reason is only given if it's true for that payment. If nothing is left, it says
+  `UNUSUAL_COMBINATION`, so there is always a reason.
+- The threshold is the lowest score that still has 90% precision on the validation days.
+- A new model becomes `champion` only if it beats the simple baseline rules on the test days.
 
 ## Consequences
 
-- A rule that fires alone does not raise an alert. It stays visible in `rule_hits`.
-- The threshold is stored with the model version, so the two can never be mixed up.
-- The pipeline reads the champion when it starts. A triggered run always uses the newest one, and a
-  continuous run needs a restart.
-- Each score records its model version. Older payments keep the score they were given.
+- A rule on its own doesn't raise an alert, but you can still see it in `rule_hits`.
+- The threshold is stored with the model version, so they can't get mixed up.
+- The pipeline picks up the champion when it starts. A triggered run always has the newest one, a continuous run
+  has to be restarted.
+- Each score records its model version, and older payments keep the score they got.
 
 ## What went wrong first
 
-The first version named the features with the largest contributions and nothing more. Every flagged
-payment then carried the reason `YOUNG_MERCHANT`, although 83% of them went to a person. The model
-had learned that established merchants are safe, so *having no merchant age* raised the score. A
-large contribution shows that a value mattered, not that the value is high. Each reason now has a
-condition, and the check job tests every reason against the payment's features.
+In the first version I just named the features with the largest contributions. Every single flagged payment then
+had the reason `YOUNG_MERCHANT`, even though 83% of them went to a person and not to a merchant at all.
+
+The model had learned that established merchants are safe, so *having no merchant
+age* pushed the score up. A large contribution only says that a value mattered, not that it was high. Now every
+reason has a condition, and the check job tests each one against the payment's features.

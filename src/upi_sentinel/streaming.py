@@ -1,13 +1,14 @@
-"""Payment features as a stream, with each account's recent payments kept in Spark state.
+"""The features as a stream, with each account's recent payments in Spark state.
 
-Two steps, because one payment belongs to two accounts:
+It needs two steps, because a payment belongs to two accounts:
 
 1. Group by payee: who else paid this payee in the last hour?
 2. Group by account: what did the payer send before, and what did they just receive? Each payment
    goes to its payer, who gets a result, and to a personal payee, who only remembers it.
 
-A payment that arrives late still gets features from everything before it that has arrived. Later
-payments that were already scored are not revised, just as a real decision could not be.
+A late payment still gets the right features, from everything before it that has arrived. Payments
+that were already scored without it stay as they are. You couldn't take back a real decision
+either.
 """
 
 from collections.abc import Iterable, Iterator
@@ -30,7 +31,7 @@ from .features import (
     payer_features,
 )
 
-# State outlives the longest window by this much, so a late payment still finds its history
+# Keep state a bit longer than the longest window, so a late payment still finds its history
 LATENESS = DAY
 
 SENT_STATE = (
@@ -39,8 +40,8 @@ SENT_STATE = (
 )
 RECEIVED_STATE = "ts LONG, txn_id STRING, amount DOUBLE, payer STRING, success BOOLEAN"
 
-# Every micro-batch saves each state partition, even an empty one. A live batch holds tens of rows,
-# so the default number of partitions costs more time than the work itself.
+# Every micro-batch saves all state partitions, even the empty ones. A live batch has maybe a few
+# dozen rows, so with the default number of partitions most of the time went into saving nothing.
 STATE_CONF = {"spark.sql.streaming.stateStore.partitions": "8"}
 
 # Facts known from the payment itself and from the profiles at that moment
@@ -155,7 +156,7 @@ def _run(frame: DataFrame, key: str, processor: StatefulProcessor, schema: str) 
         statefulProcessor=processor,
         outputStructType=StructType.fromDDL(schema),
         outputMode="Append",
-        # Nothing depends on the clock: old entries are dropped when the account is next used
+        # No timers. Old entries are dropped the next time the account is used
         timeMode="None",
     )
 

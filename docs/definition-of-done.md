@@ -1,7 +1,8 @@
 # Definition of done
 
-A phase is done only when every line of its section and of the first section is true and has been
-checked. Later phases may be sharpened before they start, never loosened to make them pass.
+I built this in phases, and this page says what "done" means for each of them. A phase is only done when every line
+in its section and in the first one is true and checked. I can make a later phase stricter before it starts, but never
+easier just to get it through.
 
 ## Every phase
 
@@ -10,7 +11,7 @@ checked. Later phases may be sharpened before they start, never loosened to make
 - [ ] Known edge cases are listed, and each one is tested or documented as a limit.
 - [ ] It has run on Databricks from the deployed bundle, not only locally.
 - [ ] A second run with no new data changes nothing.
-- [ ] Results are measured and written down. Nothing is estimated.
+- [ ] Results are measured and written down, not estimated.
 - [ ] Docs match what was built, including limits.
 
 ## Phase 0: setup
@@ -41,7 +42,7 @@ checked. Later phases may be sharpened before they start, never loosened to make
 - [x] A full rebuild gives the same payments.
 - [x] Counts match the simulator's manifest exactly for 30 days in dev.
 
-Evidence: [Bronze and silver](lakehouse.md).
+Details: [Bronze and silver](lakehouse.md).
 
 ## Phase 3: features, rules and model
 
@@ -53,7 +54,7 @@ Evidence: [Bronze and silver](lakehouse.md).
 - [x] Time from payment to score is measured with the simulator in live mode.
 - [x] Every reason given is true for its payment.
 
-Evidence: [Features, rules and model](fraud.md).
+Details: [Features, rules and model](fraud.md).
 
 ## Phase 4: AI summaries and gold
 
@@ -63,7 +64,7 @@ Evidence: [Features, rules and model](fraud.md).
 - [x] Summaries are checked against the alert's facts on a sample, with the error rate reported.
 - [x] Gold totals reconcile with silver.
 
-Evidence: [Alerts and gold](gold.md).
+Details: [Alerts and gold](gold.md).
 
 ## Phase 5: Lakebase and review app
 
@@ -77,7 +78,7 @@ Evidence: [Alerts and gold](gold.md).
 - [x] The app handles no alerts, a sleeping database, one that is switched off, and a lost connection.
 - [x] The quota that the database and the app use is measured.
 
-Evidence: [The review app](review-app.md).
+Details: [The review app](review-app.md).
 
 ## Phase 6: governance, delivery and monitoring
 
@@ -103,7 +104,7 @@ Monitoring
 - [x] The dashboard shows cost, pipeline health and data quality, and its numbers match the tables.
 - [x] A failed run and a failed check are visible on it.
 
-Evidence: [Who sees what](governance.md), [From a change to prod](delivery.md) and
+Details: [Who sees what](governance.md), [How a change gets to prod](delivery.md) and
 [Monitoring](monitoring.md).
 
 ## Phase 7: Spark tuning
@@ -113,7 +114,7 @@ Evidence: [Who sees what](governance.md), [From a change to prod](delivery.md) a
 - [x] Each speed-up is explained with evidence from the query plan or Spark UI.
 - [x] Experiments that did not help are reported too.
 
-Evidence: [Spark tuning](tuning.md).
+Details: [Spark tuning](tuning.md).
 
 ## Phase 8: presentation
 
@@ -122,7 +123,7 @@ Evidence: [Spark tuning](tuning.md).
 - [x] The diagram matches the deployed system.
 - [x] The demo has been walked through on Databricks, as its page describes it.
 
-Evidence: [what was tried](setup.md#what-was-tried) of the setup, [architecture](architecture.md#tables), which was
-compared with dev and prod, and `tests/test_docs.py`, which checks names, links and sources on every push. The
-[demo](demo.md) ran in the test target on 27 December 2026, and its page was corrected afterwards. The review app
-was driven over HTTP there, and in a browser in the local tests.
+Details: [how the setup was tried](setup.md#what-was-tried), and the [architecture page](architecture.md#tables),
+which matches dev and prod. `tests/test_docs.py` checks names, links and sources on every push. The [demo](demo.md)
+ran in the test target on 27 December 2026, and I corrected its page afterwards. There the review app was only used
+over HTTP, and in a browser only in the local tests.

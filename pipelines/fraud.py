@@ -1,4 +1,4 @@
-"""Fraud: features from each account's recent payments, a score with reasons, alerts and totals."""
+"""Features from each account's recent payments, then scores, alerts and gold totals."""
 
 import mlflow
 from pyspark import pipelines as dp
@@ -42,7 +42,8 @@ if champion:  # Absent only before the first training run, which needs the featu
         features = spark.readStream.table(layout.table("silver", "payment_features"))
         return scoring.score_payments(features, champion)
 
-    # No language model here. Alerts never wait for a summary, which a separate job adds later.
+    # No LLM in here. A separate job adds the summaries later, so alerts don't have to wait for
+    # them.
     @dp.table(
         name=layout.table("gold", "alerts"),
         comment="Flagged payments for review, with the facts behind each in plain English",

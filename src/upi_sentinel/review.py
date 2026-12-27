@@ -1,9 +1,9 @@
-"""Judge a sample of accepted summaries a second time, with a different model and with the labels.
+"""Lets a second model judge some of the accepted summaries, and compares patterns with the labels.
 
-The checks in ``summaries.py`` catch wrong numbers and invented topics, but not every wrong claim. A
-second model reads each summary next to its facts and lists what is not supported. It can be wrong
-too. Its findings are therefore printed in full for a person to settle, and it also gets summaries
-with a planted error, to see how many it misses.
+The checks in ``summaries.py`` catch wrong numbers and invented topics, but not every wrong claim.
+So a different model reads each summary next to its facts and lists what isn't supported. It can be
+wrong too. That's why it also gets summaries with an error I planted, to see how many it misses,
+and why its findings are printed in full, so that somebody can look at them.
 """
 
 import argparse
@@ -53,7 +53,7 @@ def verdict(answer: str | None) -> list[str] | None:
 
 
 def accepted(spark: SparkSession, layout: Layout, sample: int) -> list:
-    """A sample that is the same on every run, chosen without looking at the content."""
+    """The same random sample on every run."""
     return spark.sql(f"""
         SELECT s.txn_id, s.summary, s.likely_pattern, a.facts
         FROM {layout.table("gold", "alert_summaries")} s

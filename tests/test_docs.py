@@ -1,4 +1,4 @@
-"""The docs must match what is deployed: names, commands and links."""
+"""Checks that names, commands and links in the docs still match what is deployed."""
 
 import re
 from pathlib import Path
@@ -110,7 +110,7 @@ def test_links_lead_somewhere(doc):
 
 
 def test_every_result_in_the_readme_has_a_source():
-    tables = section(README, "## Results").split("\n\n")
+    tables = section(README, "## How well does it work?").split("\n\n")
     results = [cells for table in tables for cells in rows(table)]
     assert len(results) >= 12
     assert all(cells[-1].startswith("[") for cells in results)

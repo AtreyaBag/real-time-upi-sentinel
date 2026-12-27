@@ -37,9 +37,8 @@ variables:
     description: Keep the pipeline running, to score live payments. Off by default to save quota
     default: false
 
-# Each target takes its workspace from the CLI profile (-p) or DATABRICKS_HOST, so no
-# workspace URL is committed. Free Edition gives one workspace, so dev and prod are
-# separated by catalog.
+# The workspace comes from the CLI profile (-p) or DATABRICKS_HOST, so its URL isn't in here. Free
+# Edition only has one workspace, so dev and prod are separate catalogs.
 targets:
   dev:
     default: true
@@ -64,7 +63,7 @@ targets:
       pipelines_development: true
     variables:
       catalog: upi_sentinel_test
-      # Its own data is too small to train on, so it tests the model trained in dev
+      # There's too little data here to train on, so use the model from dev
       model: upi_sentinel_dev.gold.fraud_model
       no_access:
         lookup:

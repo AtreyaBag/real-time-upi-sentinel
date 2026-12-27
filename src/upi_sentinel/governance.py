@@ -1,9 +1,9 @@
-"""Hide personal data from everyone who does not need it, and prove that none was missed.
+"""Masks personal data, and then looks for any that was missed.
 
-Every column with personal data gets a tag that says what it holds. One policy for each kind of data
-masks all columns with that tag in the whole catalog, also in tables made later. Only the group
-``upi_pii_readers`` sees the real values. The pipeline must run as a member of that group, because
-otherwise it would read masked values and store them for good.
+Every column with personal data gets a tag that says what it holds. There's one policy for each
+kind of data, and it masks all columns with that tag in the whole catalog, including tables that
+are created later. Only the group ``upi_pii_readers`` sees real values. The pipeline has to run as
+a member of it, otherwise it reads masked values and stores them for good.
 """
 
 import argparse
@@ -16,7 +16,7 @@ from .config import Layout
 
 TAG = "upi_pii"
 READERS = "upi_pii_readers"  # See real values
-ANALYSTS = "upi_analysts"  # May query silver, gold and ops, with personal data masked
+ANALYSTS = "upi_analysts"  # Can query silver, gold and ops, but with masks
 SCHEMAS = ["bronze", "silver", "gold"]
 
 
@@ -88,9 +88,9 @@ class Column:
 
 
 def is_internal(table: str) -> bool:
-    """Tables that the pipeline keeps for itself. Nobody is granted access to them.
+    """The pipeline's internal tables. Nobody gets access to these.
 
-    Its event log holds the email address of whoever started an update.
+    The event log, for example, has the email address of whoever started an update.
     """
     return table.startswith(("__", "event_log_"))
 
@@ -121,7 +121,7 @@ def tag_statements(layout: Layout, columns: list[Column]) -> list[str]:
 
 
 def grant_statements(layout: Layout, tables: list[tuple[str, str]]) -> list[str]:
-    """Let analysts read each table by name. A grant on a schema would include internal tables.
+    """Let analysts read each table by name. A schema grant would include the internal tables.
 
     Readers of real values may read the whole catalog.
     """
@@ -190,13 +190,13 @@ def protection_checks(layout: Layout, columns: list[Column], views: set) -> dict
 
 
 def require_reader(spark: SparkSession) -> None:
-    """Stop unless the current user sees real values, so that a mask is never stored as data."""
+    """Stop if the current user sees masks. The pipeline would store them as if they were real."""
     if not spark.sql(f"SELECT is_account_group_member('{READERS}')").first()[0]:
         raise PermissionError(f"This must run as a member of the group {READERS}")
 
 
 def protect(spark: SparkSession, layout: Layout) -> list[Column]:
-    """Mask all personal data, and prove it. Returns the columns that analysts may read."""
+    """Mask all personal data, then scan for leaks. Returns the columns that analysts may read."""
     for statement in mask_statements(layout):
         spark.sql(statement)
     columns, views = read_columns(spark, layout)

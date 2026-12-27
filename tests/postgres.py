@@ -1,4 +1,4 @@
-"""A real Postgres for tests, and a proxy that breaks the connection to it on demand."""
+"""A real Postgres for the tests, plus a proxy that can break the connection when I want it to."""
 
 import os
 import shutil
@@ -89,7 +89,7 @@ class Proxy:
                     self.lose_answer_to = None
                     losing.set()
                 elif not from_client and losing.is_set():
-                    self.lost += 1  # The database has done the work, but nobody hears about it
+                    self.lost += 1  # The database did the work, but the answer gets lost
                     break
                 sink.sendall(data)
         except OSError:

@@ -1,7 +1,6 @@
 # Setup
 
-From an empty workspace to deploys from GitHub. Most of the time goes into waiting for jobs.
-You need:
+How to get from an empty workspace to deploys from GitHub. You'll mostly be waiting for jobs. You need:
 
 - a [Databricks Free Edition](https://www.databricks.com/learn/free-edition) workspace
 - the [Databricks CLI](https://docs.databricks.com/aws/en/dev-tools/cli/install), v1.0.0 or later (tested
@@ -9,8 +8,8 @@ You need:
 - [uv](https://docs.astral.sh/uv/getting-started/installation/), [jq](https://jqlang.org/download/) and a
   copy of this repository
 
-To run only the tests or the review app on your computer, none of this is needed, see the
-[README](../README.md#try-it-on-your-computer).
+You don't need any of this to run the tests or the review app on your laptop, see the
+[README](../README.md#try-it-on-your-laptop).
 
 ## 1. Log in
 
@@ -19,12 +18,12 @@ databricks auth login --host https://<your-workspace>.cloud.databricks.com --pro
 export DATABRICKS_CONFIG_PROFILE=upi-sentinel
 ```
 
-This opens a browser and stores the login outside the repository. The commands below rely on the second
-line, so repeat it in each new terminal.
+This opens a browser, and the login is stored outside the repository. All commands below need the second line, so
+repeat it when you open a new terminal.
 
 ## 2. Create the catalogs
 
-The bundle creates schemas and volumes, but the catalogs must exist first. In the SQL editor:
+The bundle creates the schemas and the volume, but not the catalogs. In the SQL editor:
 
 ```sql
 CREATE CATALOG IF NOT EXISTS upi_sentinel_dev;
@@ -34,8 +33,8 @@ CREATE CATALOG IF NOT EXISTS upi_sentinel_prod;
 
 ## 3. Create the Lakebase project
 
-The review app needs a Postgres database. Free Edition allows one Lakebase project, so all targets share
-it, each with its own database.
+The review app needs Postgres. Free Edition only allows one Lakebase project, so the targets share it and each gets
+its own database.
 
 ```bash
 databricks postgres create-project upi-sentinel \
@@ -43,15 +42,15 @@ databricks postgres create-project upi-sentinel \
 databricks postgres list-roles projects/upi-sentinel/branches/production -o json | jq -r '.[].name'
 ```
 
-The second command prints the path of your own role. The `test` target needs it:
+The second command prints the path of your own role, which the `test` target needs:
 
 ```bash
 export BUNDLE_VAR_postgres_role=projects/upi-sentinel/branches/production/roles/<your role>
 ```
 
-The first deploy of each target creates its app, and that fails while the database is switched off. An
-app that was created this way cannot be repaired, only deleted and created again. A new project is
-switched on. If yours is older, run this first:
+Careful here: the first deploy of each target creates its app, and that fails if the database is switched off. An app
+that was created like this can't be repaired, you have to delete it and create it again. A new project is switched
+on. If yours is older, run this first:
 
 ```bash
 databricks postgres update-endpoint \
@@ -61,7 +60,7 @@ databricks postgres update-endpoint \
 
 ## 4. Create the accounts, groups and the tag
 
-Free Edition has no account console, so this is done with the CLI, as a workspace admin.
+Free Edition has no account console, so all of this goes through the CLI. You need to be a workspace admin.
 
 | What | Name | For |
 |---|---|---|
@@ -71,7 +70,7 @@ Free Edition has no account console, so this is done with the CLI, as a workspac
 | Account group | `upi_analysts` | People who see masked data |
 | Governed tag | `upi_pii` | Says what kind of personal data a column holds |
 
-The two service principals, with access to the workspace and to SQL. Each has two ids, and both are needed:
+First the two service principals, with access to the workspace and to SQL. Each has two ids, and you'll need both:
 
 ```bash
 new_account() {
@@ -87,7 +86,7 @@ DEPLOY=$(jq -r .applicationId upi-sentinel-deploy.json)
 NO_ACCESS=$(jq -r .applicationId upi-sentinel-no-access.json)
 ```
 
-The groups. They must be account groups, because the masks cannot ask about workspace groups:
+Then the groups. They have to be account groups, because masks can't check workspace groups:
 
 ```bash
 new_group() {  # Name, then the numeric ids of its members
@@ -103,8 +102,8 @@ new_group upi_pii_readers "$(databricks current-user me -o json | jq -r .id)" \
 new_group upi_analysts "$(jq -r .id upi-sentinel-no-access.json)"
 ```
 
-The tag, and three rights that being an admin does not include: the deploy account may assign the tag,
-and you may run jobs as the two service principals.
+Next the tag, plus three rights that you don't get by being an admin: the deploy account may assign the tag, and you
+may run jobs as the two service principals.
 
 ```bash
 TAG=$(databricks tag-policies create-tag-policy --json '{"tag_key": "upi_pii",
@@ -127,7 +126,7 @@ add_rule "servicePrincipals/$NO_ACCESS" roles/servicePrincipal.user "users/$ME"
 rm rules.json upi-sentinel-*.json
 ```
 
-The deploy account's rights on Lakebase:
+Now the deploy account's rights on Lakebase:
 
 ```bash
 databricks permissions update database-projects upi-sentinel --json '{"access_control_list": [
@@ -138,7 +137,7 @@ databricks postgres create-role projects/upi-sentinel/branches/production \
 echo "$DEPLOY"
 ```
 
-And on the catalogs, in the SQL editor, with the id that the last command printed:
+And on the catalogs. This is SQL again, with the id that the last command printed:
 
 ```sql
 GRANT ALL PRIVILEGES, MANAGE ON CATALOG upi_sentinel_dev TO `<application id>`;
@@ -147,9 +146,9 @@ GRANT ALL PRIVILEGES, MANAGE ON CATALOG upi_sentinel_prod TO `<application id>`;
 
 ## 5. Try it in the test target
 
-You deploy this target yourself. The jobs up to the AI summaries took 35 minutes in a new catalog. The target
-normally scores with the model of dev. There is none yet, so the first line makes it
-train and use its own.
+This is the one target that you deploy yourself. In a new catalog, the jobs up to the AI summaries took me 35 minutes.
+Normally `test` scores with the model from dev. There isn't one yet, so the first line tells it to train and use its
+own.
 
 ```bash
 export BUNDLE_VAR_model=upi_sentinel_test.gold.fraud_model
@@ -162,14 +161,14 @@ databricks bundle run sync_review -t test          # alerts to the review app
 databricks bundle run review -t test               # starts the app and prints its address
 ```
 
-Two tests show that personal data is masked and that the dashboard is right:
+These two test the masks and the numbers on the dashboard:
 
 ```bash
 databricks bundle run masking_test -t test
 databricks bundle run dashboard_test -t test
 ```
 
-A running app and an awake database use quota, so switch both off afterwards:
+A running app and an awake database both use quota, so switch them off when you're done:
 
 ```bash
 databricks apps stop upi-sentinel-review-test
@@ -180,13 +179,12 @@ databricks postgres update-endpoint \
 
 ## 6. Let GitHub deploy dev and prod
 
-Fork this repository, and allow Actions in the fork.
+Fork this repository and allow Actions in the fork. Then:
 
 1. In the repository settings, create the environments `dev` and `prod`. Both accept only the branch
    `main`. Add yourself to `prod` as a required reviewer.
 2. In Databricks, generate an OAuth secret for `upi-sentinel-deploy` with full access to the
-   scopes below. They can't be changed later: for another list, generate a new secret and delete the
-   old one.
+   scopes below. You can't change them later. If you need others, generate a new secret and delete the old one.
 3. Store it in both environments as the secret `DATABRICKS_CLIENT_SECRET`.
 4. Store the workspace address as the repository variable `DATABRICKS_HOST`.
 5. Put the application id of your own deploy account in
@@ -204,29 +202,28 @@ Fork this repository, and allow Actions in the fork.
 | `unity-catalog` | Schemas and the volume |
 | `workspace` | Uploading the code and the state of the deploy |
 
-The workflow asks for the same list, from [`databricks.cfg`](../.github/databricks.cfg). The scopes limit
-what a stolen secret can do directly. They are no full protection, because whoever can start a job can
-run code as the deploy account.
+The workflow asks for the same list, from [`databricks.cfg`](../.github/databricks.cfg). The scopes limit what
+somebody can do with a stolen secret, but only so far. Whoever can start a job can run code as the deploy account.
 
-Every push to `main` is now deployed, see [delivery](delivery.md). Prod gets its model from dev, and dev
-has none at first. So **after the first deploy to dev, before you approve prod**, start these from the
-Jobs & Pipelines page, one after the other:
+From now on every push to `main` is deployed, see [delivery](delivery.md). Prod gets its model from dev, but dev
+doesn't have one yet. So **after the first deploy to dev and before you approve prod**, start these on the Jobs &
+Pipelines page, one after the other:
 
 1. `upi-sentinel-simulate-payments-dev`, with other parameters: `start` is the day 31 days ago, such as
-   `2026-11-26`, and `days` is 30. The deploy itself has loaded only the day before it.
-2. The pipeline `upi-sentinel-lakehouse-dev`, with "Full refresh all". A normal refresh would leave the first
-   day without its history, and [the model would be worse](fraud.md#limits).
+   `2026-11-26`, and `days` is 30. The deploy itself only loaded yesterday.
+2. The pipeline `upi-sentinel-lakehouse-dev`, with "Full refresh all". After a normal refresh that first
+   day would have no history, and [the model would be worse](fraud.md#limits).
 3. `upi-sentinel-train-model-dev`
 
 Then approve prod.
 
-GitHub could sign in without a stored secret, but the rule for that is created with an account-level
-command, and Free Edition has no account-level API access.
+It would be nicer if GitHub could sign in without a stored secret. The rule for that needs an account-level command,
+and Free Edition has no account-level API access.
 
 ## What was tried
 
-On 27 December 2026 the jobs of step 5 ran in a new, empty catalog, from a fresh copy of this repository. The
-review app was left out, because Free Edition allows no fourth app. Every step passed the first time, and at the
-end all 53 checks had passed for 371,691 payments. The accounts of steps 3, 4 and 6 exist only once in a
-workspace, so they were not made again. For steps 3 and 4 the commands on this page were run against a stand-in,
-and sent the same requests that had created the real ones.
+I ran the jobs from step 5 in a new, empty catalog on 27 December 2026, from a fresh copy of this repository. Every
+step passed the first time, and in the end all 53 checks passed for 371,691 payments. Two things are different there.
+The review app was left out, because Free Edition doesn't allow a fourth app. And the accounts in steps 3, 4 and 6 can
+exist only once in a workspace, so I didn't create them again. For steps 3 and 4 the commands on this page ran against
+a stand-in server and sent the same requests that had created the real ones.

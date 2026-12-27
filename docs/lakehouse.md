@@ -1,7 +1,7 @@
 # Bronze and silver
 
-One Lakeflow pipeline loads the simulator's files. The `refresh_lakehouse` job runs it and then checks
-that no row was lost.
+One Lakeflow pipeline loads the simulator's files. The `refresh_lakehouse` job runs it, and afterwards checks that not
+a single row got lost.
 
 ```bash
 databricks bundle run refresh_lakehouse -t test -p upi-sentinel
@@ -26,8 +26,8 @@ flowchart LR
 | `silver.customers`, `silver.merchants` | A version of a profile, valid from `__START_AT` to `__END_AT` |
 | `silver.*_quarantine` | A line that failed, with every rule it broke and the full text received |
 
-Rules are in [`rules.py`](../src/upi_sentinel/rules.py). A missing value fails its rule. Failure counts
-for each rule are also in the pipeline's event log.
+The rules are in [`rules.py`](../src/upi_sentinel/rules.py). If a value is missing, its rule fails. The pipeline's
+event log also counts the failures per rule.
 
 ## Results for 30 days in dev
 
@@ -39,14 +39,14 @@ for each rule are also in the pipeline's event log.
 | Repeats removed | 1,761 |
 | Customers, with history | 5,000 customers, 5,305 versions |
 
-Every number equals the simulator's manifest. A refresh takes about 3 minutes, and the checks about 3
-more, on Free Edition serverless compute.
+All of these match the simulator's manifest exactly. On Free Edition's serverless compute a refresh takes about 3
+minutes, plus about 3 for the checks.
 
 ## Edge cases
 
-`databricks bundle run edge_cases -t test` runs these on Databricks, in the separate
-`upi_sentinel_test` catalog. It takes about 45 minutes and makes 153 checks,
-including those for [fraud](fraud.md#edge-cases) and [gold](gold.md#edge-cases). Local tests cover every rule and its limits.
+`databricks bundle run edge_cases -t test` runs these on Databricks, in a catalog of their own (`upi_sentinel_test`).
+That's 153 checks in about 45 minutes, including the ones for [fraud](fraud.md#edge-cases) and
+[gold](gold.md#edge-cases). The local tests cover every rule and its limits.
 
 | Case | Result |
 |---|---|
@@ -65,10 +65,10 @@ including those for [fraud](fraud.md#edge-cases) and [gold](gold.md#edge-cases).
 
 ## Limits
 
-- If a profile change arrives after a payment was processed, that payment keeps the older details
-  until the next full rebuild.
-- If one UPI address belonged to two customers at the same time, their payments would be duplicated
-  in `payments_enriched`. The check job fails if this happens.
-- On a repeat run, `edge_cases` skips simulated files it has already loaded. To compare step-by-step
-  loading with a rebuild on all of them, start from an empty test catalog.
-- Profile deletion is not handled, because the feed has no deletes.
+- If a profile change arrives after a payment was processed, the payment keeps the older details until the next full
+  rebuild.
+- If two customers had the same UPI address at the same time, their payments would be duplicated in
+  `payments_enriched`. The check job fails if that ever happens.
+- When you run `edge_cases` again, it skips simulated files that it already loaded. To compare loading in steps with a
+  rebuild on all of them, start with an empty test catalog.
+- Deleted profiles aren't handled, because the feed has no deletes.

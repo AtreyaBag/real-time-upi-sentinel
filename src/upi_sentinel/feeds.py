@@ -1,4 +1,4 @@
-"""The three feeds: their fields, how each field is typed, and the rules they must pass."""
+"""The three feeds, with their fields, types and rules."""
 
 from dataclasses import dataclass
 
@@ -16,7 +16,7 @@ def _vpa(name: str) -> str:
 
 
 def _timestamp(name: str) -> str:
-    # An explicit format, because a plain cast would accept "2026" as 1 January
+    # With a format, because a plain cast turns "2026" into 1 January
     return f"try_to_timestamp({name}, '{TIMESTAMP_FORMAT}')"
 
 
@@ -33,7 +33,7 @@ class Feed:
 
     @property
     def schema_hints(self) -> str:
-        """Every known field exists in bronze as text, even before a file contains it."""
+        """All known fields as text, so they exist in bronze even before a file has them."""
         return ", ".join(f"{field} STRING" for field in [*self.fields, "_corrupt_record"])
 
 

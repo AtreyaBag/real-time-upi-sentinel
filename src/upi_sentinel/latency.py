@@ -1,8 +1,8 @@
-"""Measure the time from payment to score, for payments made since a moment.
+"""Measures the time from payment to score, for all payments since a given time.
 
-"Visible" is when the micro-batch with the score was committed, so it includes saving the result.
-File times would be wrong here: compaction rewrites files, and gives them its own time.
-Payments that the simulator delivers late on purpose are reported apart from the others.
+A score counts as visible once its micro-batch is committed, so saving the result is included. I
+don't use file times, because compaction rewrites the files and gives them a new time. Payments
+that the simulator delivers late on purpose are listed separately.
 """
 
 import argparse
@@ -67,7 +67,7 @@ def measure(
 
 
 def unscored(spark: SparkSession, scores: str, payments: str, since: str) -> int:
-    """Payments that would otherwise be missing from the result without a word."""
+    """Payments without a score, which would otherwise just be missing from the result."""
     return spark.sql(f"""
         SELECT count(*) FROM {payments} p
         WHERE event_ts >= '{since}'
@@ -75,7 +75,7 @@ def unscored(spark: SparkSession, scores: str, payments: str, since: str) -> int
 
 
 def wait_until_scored(count_unscored, limit: float = MAX_WAIT_SECONDS, pause: float = 15) -> None:
-    """Scores follow the last payment by a while. Without them the figures would look too good."""
+    """The last scores take a while. Without them the numbers would look better than they are."""
     deadline = time.monotonic() + limit
     while missing := count_unscored():
         if time.monotonic() >= deadline:

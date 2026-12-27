@@ -1,7 +1,7 @@
 # The review app
 
-Analysts read alerts, riskiest first, and block, clear or escalate each one. Their decisions return to
-the lakehouse as labels.
+This is where an analyst works. The app shows the alerts, riskiest first, and they block, clear or escalate each one.
+Their decisions go back to the lakehouse as labels.
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,8 @@ databricks bundle run review -t test -p upi-sentinel        # start the app and 
 databricks apps stop upi-sentinel-review-test -p upi-sentinel
 ```
 
-To try it on a laptop, with Postgres running and the tables created by `review_queue.set_up`:
+The easiest way to try it on a laptop is `uv run tools/local_demo.py`. With your own Postgres, and the tables
+created by `review_queue.set_up`, it's this:
 
 ```bash
 cd app && LOCAL_ANALYST=me@example.com PGHOST=localhost PGDATABASE=review uv run uvicorn app:app
@@ -39,16 +40,16 @@ cd app && LOCAL_ANALYST=me@example.com PGHOST=localhost PGDATABASE=review uv run
 
 - Open and escalated alerts can be blocked or cleared without a note. Escalating needs one.
 - Changing a blocked or cleared alert needs a note. The earlier decision stays in the history.
-- A decision counts for the version of the alert that the analyst saw. If someone else was faster,
-  nothing is stored, and the page shows what they decided and keeps the note.
-- An escalated alert has no label until someone settles it.
+- A decision is for the version of the alert that the analyst saw. If somebody else was faster, nothing is stored. The
+  page shows what they decided and keeps the note.
+- An escalated alert has no label until somebody settles it.
 
-Why the database enforces these rules instead of the app: [ADR 6](adr/0006-decisions-in-postgres.md).
+The database enforces these rules and not the app, see [ADR 6](adr/0006-decisions-in-postgres.md).
 
 ## Results on Databricks
 
-Measured on 25 December 2026. The app has run only in the test target, on 162 alerts. In dev all 2,938
-alerts are published, and nobody has decided on them yet.
+I measured these on 25 December 2026. So far the app has only run in the test target, on 162 alerts. In dev all 2,938
+alerts are published, but nobody has decided on them yet.
 
 | | |
 |---|---|
@@ -61,11 +62,11 @@ alerts are published, and nobody has decided on them yet.
 | Answer while the database is switched off | 3.3 s, with the reason |
 | Starting the app | 194 to 215 s |
 
-The decisions are test data, so `gold.review_results` says nothing about the model yet.
+They're test decisions, so `gold.review_results` doesn't say anything about the model yet.
 
 ### Quota
 
-Measured with `system.billing.usage` and the audit log, 22 to 24 December 2026.
+From `system.billing.usage` and the audit log, 22 to 24 December 2026:
 
 | | DBU an hour |
 |---|---|
@@ -73,9 +74,9 @@ Measured with `system.billing.usage` and the audit log, 22 to 24 December 2026.
 | An awake database | 0.23 |
 | A stopped app, a database that is asleep or switched off | 0 |
 
-- One evening of tests on Databricks used 0.19 DBU for 21 minutes of the app and 0.14 for the database.
-- The database falls asleep only after 24 idle hours, so opening the app once can use 5.5 DBU. Billing
-  ends about 20 seconds after it is switched off by hand:
+- One evening of testing used 0.19 DBU for 21 minutes of the app, and 0.14 for the database.
+- The database only falls asleep after 24 idle hours, so opening the app once can cost 5.5 DBU. If you switch it off
+  by hand, billing ends about 20 seconds later:
 
   ```bash
   databricks postgres update-endpoint \
@@ -84,15 +85,14 @@ Measured with `system.billing.usage` and the audit log, 22 to 24 December 2026.
   ```
 
   The next `sync_review` run switches it on again.
-- The page never refreshes by itself, and the app keeps no idle connection, so an open tab does not keep
-  the database awake.
-- A demo uses about 0.73 DBU an hour. Forgetting both for a day uses about 17.5, so stop the app and
-  switch the database off afterwards.
+- The page doesn't refresh by itself and the app keeps no idle connection, so a forgotten tab doesn't keep the
+  database awake.
+- A demo uses about 0.73 DBU an hour. If you forget to switch both off, that's about 17.5 in a day.
 
 ## Edge cases
 
-The tests use a real Postgres, and a real browser for the page. Those marked with a star were also
-tested on Databricks, by `tests/databricks/review_app.py` or by hand.
+The tests use a real Postgres, and a real browser for the page. The ones with a star were also tested on Databricks,
+either by `tests/databricks/review_app.py` or by hand.
 
 | Case | Result |
 |---|---|
@@ -103,7 +103,7 @@ tested on Databricks, by `tests/databricks/review_app.py` or by hand.
 | Two analysts on one alert * | The second one is refused and sees who was first |
 | Several decisions at the same moment * | Exactly one is stored |
 | The database is asleep * | The answer takes longer |
-| The database is switched off while the app is in use * | The page says so within 4 seconds and names the job that switches it on. The app may not do that itself, because it would need to manage the whole Lakebase project |
+| The database is switched off while the app is in use * | The page says so within 4 seconds and names the job that switches it on. The app can't do that itself, because then it could manage the whole Lakebase project |
 | The app starts while the database is down | It starts, and recovers by itself |
 | No alerts, or none that match the filter | The page says which of the two it is |
 | Nothing was ever published | The page says which job to run |
@@ -118,15 +118,14 @@ tested on Databricks, by `tests/databricks/review_app.py` or by hand.
 
 ## Limits
 
-- While the database is down the app answers with status 500, not 503. Databricks Apps repeats a request
-  twice after a 503, which made the analyst wait 9 seconds instead of 3.
-- Right after the database is switched on, the app may say for up to 5 seconds that it is still off.
-- Databricks gives a new app the right to create schemas in its database. The first `sync_review` run
-  takes it away.
-- New alerts appear after a `sync_review` run, not at once.
-- Blocking is a verdict, not an action: no payment system is connected.
-- Everyone who may open the app may decide. There are no separate roles for juniors and seniors.
-- An app on Free Edition stops 24 hours after its start and must be started again.
-- The app has one identity in the database, so the database trusts the name that the app passes on.
-  Databricks sets that name, and removes any that a browser sends.
-- Labels exist only for alerts, see [ADR 6](adr/0006-decisions-in-postgres.md).
+- While the database is down, the app answers with status 500 and not 503. That looks wrong, but Databricks Apps
+  repeats a request twice after a 503, and the analyst waited 9 seconds instead of 3.
+- For up to 5 seconds after the database is switched on, the app may still say that it's off.
+- Databricks gives a new app the right to create schemas in its database. The first `sync_review` run takes it away.
+- New alerts only appear after a `sync_review` run.
+- Blocking is a verdict. No payment gets stopped, because there's no payment system behind this.
+- Everyone who can open the app can decide. There are no separate roles for juniors and seniors.
+- On Free Edition an app stops 24 hours after its start, and you have to start it again.
+- The app has a single identity in the database, so the database trusts the name that the app passes on. Databricks
+  sets that name and removes any that a browser sends.
+- There are labels for alerts only, see [ADR 6](adr/0006-decisions-in-postgres.md).

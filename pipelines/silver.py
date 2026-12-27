@@ -1,4 +1,4 @@
-"""Silver: typed, checked, deduplicated and enriched payments, and profile history."""
+"""Silver: payments get typed, checked, deduplicated and enriched. Also the history of profiles."""
 
 from pyspark import pipelines as dp
 from pyspark.sql import functions as F

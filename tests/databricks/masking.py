@@ -1,4 +1,4 @@
-"""What somebody without access to personal data can see and do, tried out as such a person.
+"""Tries what somebody without access to personal data can see and do, as such an account.
 
 Usage: masking.py CATALOG STAGE. The masking_test job runs ``prepare`` as somebody who sees
 everything. Then it starts a job that runs ``verify`` as the account ``upi-sentinel-no-access``,

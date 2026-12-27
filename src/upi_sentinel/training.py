@@ -1,6 +1,6 @@
-"""Train the fraud model on early days, pick its threshold on later ones, test it on the last ones.
+"""Trains the fraud model on early days, picks the threshold on later ones and tests on the last.
 
-The new version becomes the champion only if it beats the simple rules on the test days.
+A new version only becomes the champion if it beats the simple rules on the test days.
 """
 
 import argparse
@@ -19,7 +19,7 @@ from .streaming import FEATURES
 DAY_MS = 86_400_000
 TARGET_PRECISION = 0.9
 
-# Left out so the model learns behaviour, not the calendar or a customer's length of history
+# Leave these out, or the model learns the calendar and how long a customer has been around
 NOT_IN_MODEL = {"hour", "sent_30d"}
 MODEL_FEATURES = [f for f in FEATURES if f not in NOT_IN_MODEL]
 
@@ -101,7 +101,7 @@ def evaluate(flagged: pd.Series, pattern: pd.Series) -> dict:
 
 
 def fit(examples: pd.DataFrame, split: Split):
-    """The model and its threshold. The test days play no part in either."""
+    """The model and its threshold. Neither has seen the test days."""
     import lightgbm
 
     part = split.assign(examples["ts"])
