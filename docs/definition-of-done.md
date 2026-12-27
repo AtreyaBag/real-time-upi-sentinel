@@ -117,6 +117,12 @@ Evidence: [Spark tuning](tuning.md).
 
 ## Phase 8: presentation
 
-- [ ] A new reader can set the project up from the README alone.
-- [ ] Every number in the README and resume bullets links to its source.
-- [ ] The diagram matches the deployed system.
+- [x] A new reader can set the project up from the README alone.
+- [x] Every number in the README and resume bullets links to its source.
+- [x] The diagram matches the deployed system.
+- [x] The demo has been walked through on Databricks, as its page describes it.
+
+Evidence: [what was tried](setup.md#what-was-tried) of the setup, [architecture](architecture.md#tables), which was
+compared with dev and prod, and `tests/test_docs.py`, which checks names, links and sources on every push. The
+[demo](demo.md) ran in the test target on 27 December 2026, and its page was corrected afterwards. The review app
+was driven over HTTP there, and in a browser in the local tests.
