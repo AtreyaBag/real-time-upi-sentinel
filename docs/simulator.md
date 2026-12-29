@@ -45,7 +45,7 @@ About 1% of payments arrive 5 to 120 minutes late, 0.5% arrive twice and 0.2% ar
 Broken rows are never fraud, so every labelled payment can be scored. From a date you choose, payments also get a
 new field, `app_version`, to see how the pipeline copes with it.
 
-## How realistic is it?
+## Compared with real UPI
 
 I compared 30 days from 22 November 2026, with seed 7:
 
@@ -59,8 +59,9 @@ The real numbers are calculated from [published totals](https://meetanshi.com/bl
 
 0.84% of the payments are fraud. That's far above the real rate, but the model needs enough examples to learn from.
 
-Is the fraud too easy to find? Four simple threshold rules (burst, fan-in, new device, travel speed) together get 52%
-precision and 56% recall. So it's neither obvious nor invisible, and the model has a baseline to beat.
+I also wanted to know if the fraud is too easy to find. Four simple threshold rules (burst, fan-in, new device, travel
+speed) together get 52% precision and 56% recall, so it isn't, but it doesn't go unnoticed
+either. That's also the baseline for the model.
 
 ## How it works
 
@@ -72,5 +73,5 @@ The labels are kept apart. No field in the feeds gives the answer away, and ther
 
 ## Limits
 
-I designed the fraud patterns by hand. So the results show that the pipeline works, not how it would do on real fraud.
+I designed the fraud patterns by hand. So good results here don't mean that it would do as well on real fraud.
 Locations are points near a city centre, and accounts have no balance.

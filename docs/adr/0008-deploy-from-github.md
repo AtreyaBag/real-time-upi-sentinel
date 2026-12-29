@@ -29,8 +29,8 @@ on open-source Spark, which isn't Databricks.
 - A deploy only counts when the lakehouse has actually worked. The workflow loads a day of simulated payments, runs
   the pipeline and all checks, masks new data and fills the review queue. If a check fails in dev, prod isn't even
   offered.
-- Prod waits for my approval. That's a rule of the GitHub environment `prod` and not a line in the code. The secret
-  is stored in the two environments, and both accept only the branch `main`.
+- Prod waits for my approval. That rule is set on the GitHub environment `prod`, outside the code. The secret is stored
+  in the two environments, and both accept only the branch `main`.
 - Prod doesn't train. It gets a copy of the champion from dev, with its threshold and a note of where it came from.
 - I still deploy `test` by hand, because the edge cases there write broken data on purpose.
 

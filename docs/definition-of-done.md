@@ -1,44 +1,44 @@
 # Definition of done
 
-I built this in phases, and this page says what "done" means for each of them. A phase is only done when every line
-in its section and in the first one is true and checked. I can make a later phase stricter before it starts, but never
-easier just to get it through.
+I built this in phases, and this is my checklist for each of them. A phase is only done when every line in its section
+and in the first one is true and checked. I can make a later phase stricter before it starts, but never easier just to
+get it through.
 
 ## Every phase
 
 - [ ] Lint, formatting and all tests pass in CI on `main`.
 - [ ] Each business rule has a test that fails when the rule is broken, including its boundaries.
-- [ ] Known edge cases are listed, and each one is tested or documented as a limit.
-- [ ] It has run on Databricks from the deployed bundle, not only locally.
+- [ ] I've listed the edge cases I know of, and each one has a test or is written down as a limit.
+- [ ] It has run on Databricks from the deployed bundle as well as locally.
 - [ ] A second run with no new data changes nothing.
-- [ ] Results are measured and written down, not estimated.
-- [ ] Docs match what was built, including limits.
+- [ ] Results are measured and written down.
+- [ ] The docs match what I built, limits included.
 
 ## Phase 0: setup
 
 - [x] The bundle validates for every target and deploys to dev.
-- [x] Each platform feature the design depends on is checked, with the result recorded.
+- [x] Every platform feature that I depend on is checked and the result written down.
 
 ## Phase 1: payment simulator
 
 - [x] The same seed gives identical files, and short windows add up to one long window.
-- [x] All five fraud patterns appear, each with an honest look-alike.
-- [x] No feed field reveals which payments are fraud.
-- [x] Late, repeated and malformed rows are present and counted in a manifest.
+- [x] All five fraud patterns show up, and so do honest payments that look like them.
+- [x] No field in the feeds gives away which payments are fraud.
+- [x] There are late, repeated and broken rows, and a manifest counts them.
 - [x] The run on Databricks matches a local run with the same seed.
 
 ## Phase 2: bronze and silver
 
 - [x] Every row that arrives is in bronze, including broken JSON and unknown fields.
-- [x] Every bronze payment is in silver or in quarantine. None is lost.
+- [x] Every bronze payment ends up in silver or in quarantine.
 - [x] Each quarantined row keeps what was received and every rule it failed.
 - [x] Each payment appears once in silver, whether repeated in one file, across files or across runs.
 - [x] Late payments, and history loaded after newer data, are kept.
-- [x] A broken copy of a payment does not hide a good one.
+- [x] A broken copy of a payment doesn't hide a good one.
 - [x] Customer and merchant history has one current version, no gaps and no overlaps, even when
       changes arrive out of order or a snapshot is repeated.
 - [x] Each payment gets the profile valid at payment time, and joins never add or remove payments.
-- [x] A new field in the source does not stop the pipeline.
+- [x] A new field in the source doesn't stop the pipeline.
 - [x] A full rebuild gives the same payments.
 - [x] Counts match the simulator's manifest exactly for 30 days in dev.
 
@@ -58,7 +58,7 @@ Details: [Features, rules and model](fraud.md).
 
 ## Phase 4: AI summaries and gold
 
-- [x] Only high-risk payments reach the language model, and the share is measured.
+- [x] Only high-risk payments go to the LLM, and I know what share that is.
 - [x] A failed or empty model answer never blocks an alert.
 - [x] No name, phone or account number is sent to the model.
 - [x] Summaries are checked against the alert's facts on a sample, with the error rate reported.
@@ -76,7 +76,7 @@ Details: [Alerts and gold](gold.md).
 - [x] The app can read alerts and decide, and the database refuses it everything else.
 - [x] Full UPI addresses never leave the lakehouse.
 - [x] The app handles no alerts, a sleeping database, one that is switched off, and a lost connection.
-- [x] The quota that the database and the app use is measured.
+- [x] I know how much quota the database and the app use.
 
 Details: [The review app](review-app.md).
 
@@ -86,8 +86,8 @@ Masking
 
 - [x] A user without access sees masked personal data in every table and view that holds it, and the
       same number of rows as everybody else.
-- [x] That user cannot get around a mask: not with a filter, an older version, the raw files, an
-      internal table, or by changing the mask.
+- [x] That user can't get around a mask with a filter, an older version, the raw files or an
+      internal table, and can't change the mask.
 - [x] A new column with personal data is found, and access stops until it is masked.
 - [x] A mask is never stored as data, because the pipeline refuses to run without access.
 
@@ -112,7 +112,7 @@ Details: [Who sees what](governance.md), [How a change gets to prod](delivery.md
 - [x] Each experiment changes one thing, runs at least three times and reports the median and spread.
 - [x] Results are identical before and after each change.
 - [x] Each speed-up is explained with evidence from the query plan or Spark UI.
-- [x] Experiments that did not help are reported too.
+- [x] Experiments that didn't help are in the report too.
 
 Details: [Spark tuning](tuning.md).
 

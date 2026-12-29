@@ -35,7 +35,7 @@ I had expected more from some of these:
 - The tables show the median and the range of all runs. The query plans and the numbers of every stage are in
   [`benchmarks/results`](../benchmarks/results).
 
-How much of this is noise? In the first experiment, two variants happened to run with exactly the same plan. Their
+There's quite a bit of noise. In the first experiment, two variants happened to run with exactly the same plan. Their
 medians were 68 and 64 seconds, and single runs took between 62 and 80. So I don't read anything into a difference of
 less than about 10%.
 
@@ -116,8 +116,8 @@ The small table has 500,000 merchants (3 MB on disk), the large one 11 million p
 A sort-merge join shuffles and sorts both tables. In a broadcast join each task gets the whole small table, so the 100
 million payments can stay where they are and nothing is shuffled. Up to 10 MB Spark chooses this by itself.
 
-So why not always broadcast? Because every machine has to hold the whole table in memory. With 8 GB the large table
-fits and is still faster. With 4, 3 and 2 GB the query died with `Not enough memory to build and broadcast the
+I still wouldn't always broadcast, because every machine has to hold the whole table in memory. With 8 GB the large
+table fits and is still faster. With 4, 3 and 2 GB the query died with `Not enough memory to build and broadcast the
 table`. The sort-merge join needed about a minute with each of them, even with 2 GB ([one run
 each](../benchmarks/results/memory.json) after a warm-up).
 
@@ -226,4 +226,5 @@ cheaper, but that only helps if the function also works on whole columns. That's
 - It's a virtual machine too, and its speed changes over the hours. Only compare times within one experiment.
 - I made up the skew. Normally the busiest merchant gets 0.8% of these payments, and the query moves 10% or 50% to
   it.
-- Databricks has its own engine, Photon, and other defaults. The reasons are the same there, the numbers aren't.
+- Databricks has its own engine, Photon, and other defaults. I'd expect the same reasons to hold there, but other
+  numbers.

@@ -16,9 +16,9 @@ a list of trusted domains.
 
 ## Decision
 
-Normal micro-batch streaming in a Lakeflow pipeline. I measure the latency instead of guessing it.
+Normal micro-batch streaming in a Lakeflow pipeline.
 
 ## Consequences
 
-- Latency will be seconds, not milliseconds. The measured number goes into the docs.
+- Latency will be in seconds. I'll measure it and put the number in the docs.
 - The feature code doesn't know where payments come from, so a Kafka source can be added on a paid workspace.

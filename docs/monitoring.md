@@ -12,7 +12,7 @@ Each target has a dashboard. It's deployed with everything else, from
 Every check in the project stores its result in `ops.check_results`, whether it's about silver, fraud, gold, masks,
 the review queue or the dashboard's own numbers. So I can see a failed check without opening a log.
 
-## Are the numbers right?
+## Checking the numbers
 
 - After every refresh, `govern` counts received, rejected and repeated payments a second time, in a different way,
   and fails if the views show something else.
@@ -22,9 +22,9 @@ the review queue or the dashboard's own numbers. So I can see a failed check wit
 The first time I compared them, two were wrong. A run that was tried again has two results in the timeline, and its
 minutes overlap. Now it's shown once, with its last result, from start to end.
 
-## Does it show a failure?
+## Trying it with a real failure
 
-I caused one in dev on purpose, with a table of unmasked personal data ([delivery](delivery.md#results)). The
+I made a check fail in dev on purpose, with a table of unmasked personal data ([delivery](delivery.md#results)). The
 dashboard's queries returned the failed check with its one problem, and the `refresh-lakehouse` run as failed after
 8.1 minutes.
 

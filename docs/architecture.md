@@ -1,7 +1,6 @@
 # Architecture
 
-The picture is in the [README](../README.md#how-it-works). Here I follow one payment through the system, list
-everything that gets deployed, and say what I'd change for real payments.
+The diagram is in the [README](../README.md#how-it-works).
 
 ## One payment, from start to end
 
@@ -61,14 +60,15 @@ doesn't use any quota.
 | `ops` | | `check_results`, `latest_checks`, `feed_quality`, `rejected_rows`, `payment_totals`, `deployment`, and the masks |
 
 I compared both lists with what really exists in dev and prod on 27 December 2026, and they matched.
-`tests/test_docs.py` compares them with the bundle and the code on every push, so this page can't go stale quietly.
+`tests/test_docs.py` compares them with the bundle and the code on every push, so CI fails when this page is out of
+date.
 
-## What makes sure of it
+## How I keep it correct
 
-| What should always be true | What makes sure of it |
+| Should always be true | Checked or enforced by |
 |---|---|
 | No payment is lost or counted twice | After each run the check job compares every table with the simulator's own counts |
-| Nothing from the future is used | Every window ends before the payment, and a [second calculation](fraud.md#can-the-features-be-trusted) has to agree |
+| Nothing from the future is used | Every window ends before the payment, and a [second calculation](fraud.md#checking-the-features) has to agree |
 | No alert without a reason | A rule of the pipeline, and a check that each reason is true |
 | No invented summary | [Code checks](gold.md#how-an-answer-is-checked) before an analyst sees it |
 | One decision for each version of an alert | [A function in Postgres](adr/0006-decisions-in-postgres.md), which the app can't get around |
@@ -80,8 +80,8 @@ I compared both lists with what really exists in dev and prod on 27 December 202
 Events would come from Kafka or something similar instead of files. Only the code for `bronze` depends on that. To
 answer in under a second it would also need Real-Time Mode, see [ADR 1](adr/0001-micro-batch-streaming.md).
 
-Volume is the open question. One stream with 8 state partitions was enough for 150 payments a minute. More traffic
-needs more partitions, and I haven't measured how far that goes.
+I also don't know how much volume it can take. One stream with 8 state partitions was enough for 150 payments a
+minute. More traffic needs more partitions, and I haven't measured where that stops working.
 
 Labels would be slower too. With real fraud you often only know weeks later, when somebody complains. Training would
 have to wait for that, and it would need some payments that were never flagged.

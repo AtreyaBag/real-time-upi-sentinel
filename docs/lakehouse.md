@@ -1,7 +1,7 @@
 # Bronze and silver
 
-One Lakeflow pipeline loads the simulator's files. The `refresh_lakehouse` job runs it, and afterwards checks that not
-a single row got lost.
+One Lakeflow pipeline loads the simulator's files. The `refresh_lakehouse` job runs it, and afterwards checks that no
+row got lost.
 
 ```bash
 databricks bundle run refresh_lakehouse -t test -p upi-sentinel

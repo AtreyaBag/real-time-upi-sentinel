@@ -60,7 +60,7 @@ The summary that the model made from those facts:
 Every gold table adds up to silver and to the alerts, down to the paisa. The check job tests that on each run. When I
 ran it again without new data, no gold table changed and the model wasn't called.
 
-### How often is a summary wrong?
+### Error rate
 
 | Accepted summaries | Wrong, or not supported by the facts |
 |---|---|
@@ -68,7 +68,7 @@ ran it again without new data, no gold table changed and the model wasn't called
 | 200 judged by a second model | 0 |
 | All 2,512, searched for phrases that had gone wrong before | 2 |
 
-How good is that second model as a judge? I planted 100 crude errors, such as payer and payee swapped, and it found
+To see how good that second model is as a judge, I planted 100 crude errors, such as payer and payee swapped. It found
 all of them. But of 10 subtle, real errors from an earlier round it found only 3. So I don't take its word alone.
 
 It took five rounds to get here. In the first one, 5 of 25 summaries said something that wasn't in the facts, and
@@ -133,8 +133,8 @@ All of these have local tests. The ones with a star also run on Databricks, in t
 
 ## Limits
 
-- The checks catch most errors, not all of them. An analyst should decide from the facts, which are always right there
-  in the same row.
+- The checks catch most errors but miss some. An analyst should decide from the facts, which are always right there in the
+  same row.
 - `alerts` is written once per payment. After a full refresh of `payment_scores`, `gold.alerts` needs one too: `bundle
   run lakehouse` takes `--full-refresh table:<catalog>.gold.alerts`.
 - A payment to an unknown person or shop isn't in any profile total, so those tables add up to less than the daily

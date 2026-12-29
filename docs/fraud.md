@@ -46,10 +46,10 @@ first week, because accounts have no history yet. The test days have 84,190 paym
 It will never catch all of `rapid_burst` and `mule_account`. The first few payments of a burst look like any other
 payment.
 
-### Was it just a lucky month?
+### The same test on other months
 
-I wondered about that too. `uv run tools/new_world.py --repeat` trains and tests the same way on seven simulated
-months:
+That could have been a lucky month, so `uv run tools/new_world.py --repeat` trains and tests the same way on seven
+simulated months:
 
 | World and first day | Precision | Recall |
 |---|---|---|
@@ -65,7 +65,7 @@ Recall is about 90% or better every time. Precision isn't that stable, it moves 
 is picked for 90% precision on only 5 days, with 440 frauds in dev, and that doesn't always hold for the next 7. I'd
 try more days for picking it, but haven't yet.
 
-### A world it has never seen
+### A new simulated world
 
 The test days above still come from the same simulated world, with the same few scam merchants. So `uv run
 tools/new_world.py` trains on one world and tests on another. It runs outside Databricks, which is why the first
@@ -76,15 +76,15 @@ row is slightly different from the table above.
 | Later days, same world | 89.7% | 89.5% |
 | New world | 97.1% | 80.3% |
 
-Four of the patterns hold up. **`collect_scam` doesn't, it drops from 97% to 40%.** The training data has only three
-scam merchants, all less than 40 days old, so the model misses scammers who are a bit older. It needs more
-examples, or a feature about the merchant's other customers. I left it like this on purpose: if I tuned the model
-until the new world looked good, it wouldn't be a new world any more.
+Four of the patterns hold up. `collect_scam` doesn't, it drops from 97% to 40%. The training data has only three scam
+merchants, all less than 40 days old, so the model misses scammers who are a bit older. It needs more examples, or a
+feature about the merchant's other customers. I left it like this on purpose: if I tuned the model until the new world
+looked good, it wouldn't be a new world any more.
 
-## Can the features be trusted?
+## Checking the features
 
-The classic mistake here is to use something that wasn't known yet when the payment was made. So every window ends
-strictly before the payment, two payments at the same moment don't see each other, and whether the payment itself
+It's easy to use something by mistake that wasn't known yet when the payment was made. To avoid that, every window
+ends strictly before the payment, two payments at the same moment don't see each other, and whether the payment itself
 went through is not a feature.
 
 To check the stream, [`batch_features.py`](../src/upi_sentinel/batch_features.py) calculates the same features a
@@ -101,8 +101,8 @@ one reason, and the check job tests that every reason is true for its payment.
 
 ## Time from payment to score
 
-Usually **33 seconds**, and 95% of payments have their score within 50. I measured this in one 10-minute run in the
-test target, with 1,560 payments at about 150 a minute:
+Usually 33 seconds, and 95% of payments have their score within 50. I measured this in one 10-minute run in the test
+target, with 1,560 payments at about 150 a minute:
 
 | Seconds | Median | 95% within | 99% within |
 |---|---|---|---|
@@ -150,7 +150,7 @@ each window and rule just below and just above its limit.
 
 ## Limits
 
-- It's simulated data. This shows that the system works, not how good it would be on real fraud.
+- It's simulated data, so I can't say how good it would be on real fraud.
 - I haven't measured heavier traffic. Eight state partitions also limit how much can run in parallel, so more load
   needs more of them.
 - Normally I start the pipeline when I need it. An update takes about 4 minutes, and most of that is startup.

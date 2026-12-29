@@ -19,7 +19,7 @@ me with three questions.
 **What if two people work on the same alert?** I could lock an alert while someone reads it, but then it stays
 locked when they go for lunch. With "last write wins", the first decision is simply gone and nobody is told.
 
-**Who enforces the rules?** The app could. But then one bug in the app can change the history.
+**Who enforces the rules?** The app could, but then one bug in it can change the history.
 
 ## Decision
 

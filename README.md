@@ -1,10 +1,11 @@
 # UPI Sentinel
 
-A UPI payment settles in seconds, but a lot of fraud checks still run as a batch job the next day. By then the
-money is gone.
+A UPI payment settles in seconds, but a lot of fraud checks still run as a batch job the next day, when the money is
+long gone.
 
-UPI Sentinel scores a payment within seconds, says in plain English what looks wrong with it, and puts it in a
-queue where an analyst can block or clear it. It runs on Databricks Free Edition, with separate dev and prod.
+I built UPI Sentinel to do that check within seconds. It scores every payment and puts the suspicious ones in a queue,
+with a note in plain English on what looks wrong. An analyst can then block or clear them. It runs on Databricks Free
+Edition, with separate dev and prod.
 
 There's no real payment data in here. I wrote a simulator that plants five kinds of fraud and labels them, so I
 can check how much of it the system actually catches.
@@ -16,11 +17,11 @@ can check how much of it the system actually catches.
 | | Result | Details |
 |---|---|---|
 | Model, tested on the 7 days after its training data | 90% of what it flags is fraud, and it catches 90% of all fraud | [Model](docs/fraud.md#results) |
-| Same thing, repeated on 7 other months and simulated worlds | 80 to 94%, and 90 to 95% | [Repeats](docs/fraud.md#was-it-just-a-lucky-month) |
+| Same thing on 7 simulated months, this one included | 80 to 94%, and 90 to 95% | [Repeats](docs/fraud.md#the-same-test-on-other-months) |
 | Four simple rules, for comparison | 52%, and 56% | [Model](docs/fraud.md#results) |
 | Time from payment to score, live | 33 seconds (median), 95% within 50 | [Latency](docs/fraud.md#time-from-payment-to-score) |
 | Payments that get an AI summary | 0.7%, about 1 US dollar for a month of 359,370 payments at list price | [Cost](docs/gold.md#cost) |
-| AI summaries that were wrong, in a sample of 100 | None | [Error rate](docs/gold.md#how-often-is-a-summary-wrong) |
+| AI summaries that were wrong, in a sample of 100 | None | [Error rate](docs/gold.md#error-rate) |
 | Personal data an analyst can get at | None that my 121 checks could find | [Masking](docs/governance.md#results-on-databricks) |
 | Data checks after every deploy | 57, all green in dev and prod | [Delivery](docs/delivery.md#results) |
 
@@ -36,11 +37,10 @@ didn't help.
 | Look up one customer: cluster the table by customer | 11.4 s | 1.2 s | [Data skipping](docs/tuning.md#5-which-files-can-be-skipped) |
 | Python UDF rewritten as built-in SQL | 58 s | 24 s | [Functions](docs/tuning.md#6-python-or-built-in-functions) |
 
-A word of caution about these numbers. It's simulated fraud, so they tell you the system works, not how it would
-do at a bank. When I tested the model on a world it had never seen, it still caught 80% of the fraud, but one
-pattern (collect-request scams) fell [from 97% to 40%](docs/fraud.md#a-world-it-has-never-seen). And the 33 seconds
-need the pipeline running all the time. I normally start it only when I need it, to save quota, and then a run
-takes [about 4 minutes](docs/fraud.md#limits).
+All of this is simulated fraud, so don't expect the same numbers at a bank. When I tested the model on a world it had
+never seen, it still caught 80% of the fraud, but one pattern (collect-request scams) fell [from 97% to
+40%](docs/fraud.md#a-new-simulated-world). And the 33 seconds need the pipeline running all the time. I normally start
+it only when I need it, to save quota, and then a run takes [about 4 minutes](docs/fraud.md#limits).
 
 ## How it works
 
@@ -73,8 +73,8 @@ Everything in the diagram comes out of this repo. There are three copies, `dev`,
 catalog. When I push to `main`, GitHub Actions runs the tests, deploys to dev, loads a day of payments there and
 checks the result. Prod then [waits for me to approve it](docs/delivery.md).
 
-[Architecture](docs/architecture.md) follows one payment through the whole thing and lists every job and table.
-These are the decisions that shaped it most. Each link also covers the options I dropped:
+[Architecture](docs/architecture.md) follows one payment through the whole thing and lists every job and table. The
+biggest decisions are below, and each link also covers the options I dropped:
 
 | Question | Answer |
 |---|---|

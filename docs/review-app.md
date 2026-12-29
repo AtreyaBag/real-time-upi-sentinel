@@ -123,7 +123,7 @@ either by `tests/databricks/review_app.py` or by hand.
 - For up to 5 seconds after the database is switched on, the app may still say that it's off.
 - Databricks gives a new app the right to create schemas in its database. The first `sync_review` run takes it away.
 - New alerts only appear after a `sync_review` run.
-- Blocking is a verdict. No payment gets stopped, because there's no payment system behind this.
+- Blocking an alert doesn't stop the payment, because there's no payment system behind this.
 - Everyone who can open the app can decide. There are no separate roles for juniors and seniors.
 - On Free Edition an app stops 24 hours after its start, and you have to start it again.
 - The app has a single identity in the database, so the database trusts the name that the app passes on. Databricks

@@ -17,7 +17,7 @@ layer, new columns can turn up any time, and rejected rows are kept exactly as t
 
 ## Decision
 
-Tags, plus something that catches a forgotten one.
+Tags, plus a scan for columns that I forgot to tag.
 
 - The tag says what a column holds, like `address` or `number`. There are five kinds, and one policy for each
   masks every column with that tag in the whole catalog.
@@ -29,16 +29,16 @@ Tags, plus something that catches a forgotten one.
   an hour than a phone number.
 - Analysts get access table by table and never to a schema, because a schema also contains the pipeline's
   internal copies and its event log.
-- The pipeline refuses to start for someone who sees masks. Otherwise it would read `ra***@okbank` and store that
-  as the real address, for good. I tried it, and that is exactly what happened.
+- The pipeline refuses to start for someone who sees masks. Otherwise it would read `ra***@okbank` and store that as
+  the real address, for good. That's what happened when I tried it.
 
 ## Consequences
 
 - Filters and joins see the masked value too. An analyst can't search for a customer by address and has to use the
   customer id, which isn't masked.
-- A mask keeps a little: two letters and the bank of an address, the last four digits of a number, the first
-  letter of a name. Enough to talk about a case, but it isn't anonymous.
+- A mask keeps a little: two letters and the bank of an address, the last four digits of a number, the first letter of
+  a name. That's enough to talk about a case, but it isn't anonymous.
 - Someone who is masked can't read older versions of a masked table at all.
-- The scan knows patterns, not meaning. It wouldn't notice a name in a new column.
+- The scan only looks for patterns, so it wouldn't notice a name in a new column.
 - Files in the landing volume can't be masked. Only the deploy account and I can open them.
 - It took 3 to 4 minutes until a change in the group had an effect, both ways.

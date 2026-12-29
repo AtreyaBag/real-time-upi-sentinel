@@ -35,7 +35,7 @@ I went with the job.
 ## Consequences
 
 - Whatever happens to the model, it can't delay, hide or change an alert.
-- No error doesn't mean the answer is good. In my trial, cut-off and invented answers came back without any error.
+- In my trial, cut-off and invented answers came back without any error, so every answer has to be checked.
 - The checks catch wrong numbers and invented topics, but not every wrong sentence. So a sample gets judged a
   second time, and the error rate is in [Alerts and gold](../gold.md).
 - A summary belongs to the facts it was written from. If a rebuild changes them, the old summary disappears.
