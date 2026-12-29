@@ -9,7 +9,7 @@ ARRIVAL = ["_ingested_at", "_source_file"]
 
 
 def check(bronze: DataFrame, feed: Feed) -> DataFrame:
-    """Type every field and list the rules each row fails. Drops nothing."""
+    """Cast every field and list the rules each row fails. Keeps all rows."""
     received = [c for c in bronze.columns if c not in ARRIVAL]
     typed = bronze.select(
         *[F.expr(to_type(field)).alias(field) for field, to_type in feed.fields.items()],
@@ -29,7 +29,6 @@ def valid(checked: DataFrame, feed: Feed) -> DataFrame:
 
 
 def quarantined(checked: DataFrame, feed: Feed) -> DataFrame:
-    """Failed rows with the reasons, and everything that was received."""
     return checked.where(F.size("failed_rules") > 0).select(
         feed.key, "failed_rules", "received", *ARRIVAL
     )
@@ -38,7 +37,7 @@ def quarantined(checked: DataFrame, feed: Feed) -> DataFrame:
 def drop_repeats(payments: DataFrame) -> DataFrame:
     """Keep the first arrival of each payment, however late a repeat comes.
 
-    No watermark on purpose, so the stream remembers every txn_id. See ADR 2.
+    There's no watermark, so the stream remembers every txn_id. See ADR 2.
     """
     return payments.dropDuplicates(["txn_id"])
 
@@ -62,7 +61,7 @@ def _as_of(profiles: DataFrame, vpa: str, columns: dict[str, str]) -> tuple[Data
 def enrich(payments: DataFrame, customers: DataFrame, merchants: DataFrame) -> DataFrame:
     """Add who paid whom, as each profile stood when the payment was made.
 
-    Unknown parties stay in, with NULL profile columns. No phone or account number is copied.
+    If a party is unknown, its columns are NULL. Phone and account numbers aren't copied.
     """
     lookups = [
         (

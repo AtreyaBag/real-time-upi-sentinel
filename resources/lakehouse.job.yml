@@ -37,7 +37,7 @@ resources:
             entry_point: check_fraud
             parameters:
               - --catalog=${var.catalog}
-        # An AI failure stops nothing: alerts are already in gold, and the checks below still run
+        # If the AI fails, the alerts are already in gold and the checks below still run
         - task_key: summarise
           depends_on:
             - task_key: refresh
@@ -62,7 +62,7 @@ resources:
             entry_point: check_gold
             parameters:
               - --catalog=${var.catalog}
-        # Last, so that it covers every table and stores the results of the checks before it
+        # Runs last because it needs all the tables and the results of the other checks
         - task_key: govern
           depends_on:
             - task_key: check

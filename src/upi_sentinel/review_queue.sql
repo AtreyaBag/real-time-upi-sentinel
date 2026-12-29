@@ -33,7 +33,7 @@ CREATE INDEX IF NOT EXISTS alerts_payer ON review.alerts (payer_customer_id);
 
 -- Every decision ever made. Nothing is updated or deleted here.
 CREATE TABLE IF NOT EXISTS review.decisions (
-  decision_id uuid PRIMARY KEY,   -- Made by the browser, so that a repeated request is recognised
+  decision_id uuid PRIMARY KEY,   -- Made by the browser. A repeated request has the same id
   txn_id text NOT NULL REFERENCES review.alerts,
   version integer NOT NULL,       -- 1 for the first decision on an alert, then 2, 3, ...
   decision text NOT NULL CHECK (decision IN ('BLOCK', 'CLEAR', 'ESCALATE')),

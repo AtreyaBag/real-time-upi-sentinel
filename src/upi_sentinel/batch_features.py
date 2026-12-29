@@ -1,7 +1,7 @@
 """The same features again, but as SQL windows over the whole table.
 
-This is only for checking the stream, and shares no logic with it on purpose. It reads the whole
-history every time, so it would be far too slow for live payments.
+I use this to check the stream, so it doesn't share any code with it. It reads the whole history
+every time and would be far too slow for live payments.
 """
 
 from pyspark.sql import DataFrame, SparkSession

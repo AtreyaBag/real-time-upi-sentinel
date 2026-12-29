@@ -1,4 +1,4 @@
-"""Masks personal data, and then looks for any that was missed.
+"""Masks personal data and scans for columns that I forgot to tag.
 
 Every column with personal data gets a tag that says what it holds. There's one policy for each
 kind of data, and it masks all columns with that tag in the whole catalog, including tables that
@@ -56,14 +56,14 @@ COLUMNS = {
     "name": "name",
     "device_id": "text",
     "note": "text",
-    # A rejected row as it was received, with everything in it
+    # The whole rejected row, so it can contain anything
     "received": "text",
     "_corrupt_record": "text",
     "_rescued_data": "text",
     "lat": "location",
     "lon": "location",
 }
-PUBLIC = {("merchants", "name")}  # A shop's name is on its door
+PUBLIC = {("merchants", "name")}  # Shop names aren't personal
 
 ADDRESS_PATTERN = "[A-Za-z0-9._-]{2,}@[A-Za-z]{2,}"
 # A phone or account number. The simulator's accounts start with SIM.
@@ -96,7 +96,7 @@ def is_internal(table: str) -> bool:
 
 
 def mask_statements(layout: Layout) -> list[str]:
-    """One function and one policy for each kind of data. Safe to repeat."""
+    """One function and one policy for each kind of data. Can be run again."""
     statements = []
     for kind, (sql_type, mask) in KINDS.items():
         function = layout.table("ops", f"mask_{kind}")

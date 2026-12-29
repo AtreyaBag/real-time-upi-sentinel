@@ -152,7 +152,6 @@ def main(argv: list[str] | None = None) -> None:
 
 
 def report(spark: SparkSession, silver: dict[str, str], gold: dict[str, str]) -> None:
-    """The share of payments that reached the model, and how its answers fared."""
     sent, answered, tried, payments = spark.sql(f"""
         SELECT count(DISTINCT txn_id) FILTER (WHERE prompt IS NOT NULL),
                count(DISTINCT txn_id) FILTER (WHERE status IN ('OK', 'REJECTED')), count(*),

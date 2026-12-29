@@ -66,5 +66,5 @@ def test_the_deploy_asks_for_the_scopes_that_its_secret_was_made_with():
     profile.read(ROOT / env["DATABRICKS_CONFIG_FILE"])
     asked = profile[env["DATABRICKS_CONFIG_PROFILE"]]["scopes"].split(",")
     assert asked == re.findall(r"^\| `([a-z-]+)` \|", SETUP, re.MULTILINE)
-    # It can make tokens with any scope, so having it is the same as having them all
+    # With this scope the account could create tokens for any other scope
     assert "authentication" not in asked

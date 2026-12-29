@@ -164,7 +164,7 @@ def run(
             sleep(max(0.0, (due - now()).total_seconds()))
         _write_lines(landing / feed / f"{feed}-{stamp}-{bucket:06d}.jsonl", records)
 
-    # The answers. The pipeline must never read this folder.
+    # Only for training and checks. The pipeline must not read this folder.
     _write_lines(landing / "labels" / f"labels-{stamp}.jsonl", labels)
 
     manifest = {

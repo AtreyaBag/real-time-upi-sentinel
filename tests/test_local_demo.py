@@ -1,5 +1,3 @@
-"""The demo for a laptop: every example alert is complete."""
-
 import local_demo
 from upi_sentinel import review_queue
 

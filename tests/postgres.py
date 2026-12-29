@@ -89,7 +89,7 @@ class Proxy:
                     self.lose_answer_to = None
                     losing.set()
                 elif not from_client and losing.is_set():
-                    self.lost += 1  # The database did the work, but the answer gets lost
+                    self.lost += 1  # The statement ran, but the client never hears back
                     break
                 sink.sendall(data)
         except OSError:

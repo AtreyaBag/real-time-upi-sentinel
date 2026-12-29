@@ -75,7 +75,7 @@ def unscored(spark: SparkSession, scores: str, payments: str, since: str) -> int
 
 
 def wait_until_scored(count_unscored, limit: float = MAX_WAIT_SECONDS, pause: float = 15) -> None:
-    """The last scores take a while. Without them the numbers would look better than they are."""
+    """Wait for the last scores, otherwise the slowest payments would be missing."""
     deadline = time.monotonic() + limit
     while missing := count_unscored():
         if time.monotonic() >= deadline:

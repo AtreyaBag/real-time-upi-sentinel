@@ -64,7 +64,7 @@ def _get(spark: SparkSession, path: str):
 
 def stages_of(spark: SparkSession, group: str) -> list[dict]:
     """What the Spark UI knows about each stage that ran for one query."""
-    time.sleep(1)  # The UI lags a moment behind
+    time.sleep(1)  # The UI is a bit behind
     jobs = [job for job in _get(spark, "jobs") if job.get("jobGroup") == group]
     wanted = {stage for job in jobs for stage in job["stageIds"]}
     found = []
@@ -127,7 +127,7 @@ def run_once(spark: SparkSession, variant: Variant, group: str) -> dict:
     before = {key: spark.conf.get(key, None) for key in variant.settings}
     for key, value in variant.settings.items():
         spark.conf.set(key, str(value))
-    spark.sparkContext._jvm.System.gc()  # Otherwise a run pays for the garbage of the previous one
+    spark.sparkContext._jvm.System.gc()  # So the last run's garbage doesn't slow this one down
     spark.sparkContext.setJobGroup(group, variant.name)
     try:
         frame: DataFrame = spark.sql(RESULT.format(query=variant.query))
@@ -142,7 +142,7 @@ def run_once(spark: SparkSession, variant: Variant, group: str) -> dict:
         "seconds": round(seconds, 2),
         "rows": row.rows,
         "fingerprint": str(row.fingerprint),
-        # What really ran. The plan that Spark started with follows it and is left out
+        # Only the final plan, without the initial one that comes after it
         "plan": plan.toString().split("+- == Initial Plan ==")[0].rstrip().splitlines(),
         "read": _scans(plan),
         "stages": stages_of(spark, group),

@@ -1,6 +1,6 @@
 """Compares bronze and silver with the simulator's manifests, and fails if a row is missing.
 
-Each check is a query that counts problems, so 0 means it passed.
+A check is a query that counts problems. If it returns 0, it passed.
 """
 
 import argparse

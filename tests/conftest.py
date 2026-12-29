@@ -8,7 +8,7 @@ from pyspark.sql import SparkSession
 
 from postgres import Server
 
-os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"  # Tests never call home
+os.environ["MLFLOW_DISABLE_TELEMETRY"] = "true"  # No telemetry from tests
 
 
 @pytest.fixture(scope="session")

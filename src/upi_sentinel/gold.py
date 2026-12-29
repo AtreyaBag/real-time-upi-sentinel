@@ -81,7 +81,7 @@ def customer_360(enriched: DataFrame, alerts: DataFrame) -> DataFrame:
             F.max("event_ts").alias("last_received_at"),
         )
     )
-    # A customer may be on one side only. Their counts are then 0, not unknown
+    # Someone who only sent or only received money should get 0 on the other side, and not NULL
     both = sent.join(received, "customer_id", "full")
     zero = [c for c, kind in both.dtypes if kind == "bigint" or kind.startswith("decimal")]
     return both.withColumns(

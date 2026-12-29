@@ -44,9 +44,9 @@ class Unavailable(Exception):
 
 
 class SwitchedOff(Exception):
-    """The database refuses connections until somebody with the right to do so enables it.
+    """The database is switched off, and an admin has to switch it on again.
 
-    The app doesn't have that right, because it would then manage the whole Lakebase project.
+    The app can't do it, because it would need rights on the whole Lakebase project.
     """
 
 
@@ -95,7 +95,7 @@ class Store:
 
         self.switched_off = False
         self.retry_for = retry_for
-        # Keep no idle connections, otherwise the database never goes to sleep
+        # An idle connection would keep the database awake
         self.pool = ConnectionPool(
             conninfo,
             connection_class=Connection,

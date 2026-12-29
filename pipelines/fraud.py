@@ -29,7 +29,7 @@ def payment_features():
 mlflow.set_registry_uri("databricks-uc")
 champion = scoring.load_champion(spark.conf.get("upi.model"))
 
-if champion:  # Absent only before the first training run, which needs the features above
+if champion:  # There's no model before the first training run
 
     @dp.table(
         name=layout.table("silver", "payment_scores"),
@@ -42,8 +42,7 @@ if champion:  # Absent only before the first training run, which needs the featu
         features = spark.readStream.table(layout.table("silver", "payment_features"))
         return scoring.score_payments(features, champion)
 
-    # No LLM in here. A separate job adds the summaries later, so alerts don't have to wait for
-    # them.
+    # The AI summaries come from a separate job, so alerts don't have to wait for them
     @dp.table(
         name=layout.table("gold", "alerts"),
         comment="Flagged payments for review, with the facts behind each in plain English",

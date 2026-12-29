@@ -15,7 +15,6 @@ from harness import compare, session
 
 
 def timed(spark, store: Path, name: str, *statements: str) -> None:
-    """Build one table and keep how long it took and what it looks like."""
     start = time.perf_counter()
     for statement in statements:
         spark.sql(statement)
@@ -29,7 +28,6 @@ def timed(spark, store: Path, name: str, *statements: str) -> None:
 
 
 def prepare(spark, store: Path, rows: int, small_file_rows: int) -> None:
-    """Build every table that is not there yet."""
     for name in ("payments", "profiles", "merchants"):
         getattr(data, name)(spark, rows).createOrReplaceTempView(f"new_{name}")
     copy = "SELECT * FROM payments"

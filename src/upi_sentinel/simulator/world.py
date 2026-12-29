@@ -96,7 +96,7 @@ class Customer:
 
 
 def rng_for(seed: int, *key: object) -> random.Random:
-    """One random generator per purpose, so I can change one part without changing the rest."""
+    """A separate generator per purpose, so changing one part doesn't change the rest."""
     return random.Random(":".join(map(str, (seed, *key))))
 
 
@@ -136,7 +136,7 @@ class World:
         rng = rng_for(self.config.seed, "merchant", i)
         category, mcc, median, online = rng.choices(CATEGORIES, CATEGORY_WEIGHTS)[0]
         scam = i % 20 == 19
-        # Scam merchants keep appearing. So do some honest ones, so "new" does not mean "scam".
+        # Some honest merchants are new too, otherwise every new merchant would be a scam
         if scam or rng.random() < 0.2:
             onboarded = EPOCH + (HORIZON - EPOCH) * rng.random()
         else:

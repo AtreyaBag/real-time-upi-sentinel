@@ -107,7 +107,6 @@ PATTERNS = {
 
 
 def fraud_day(world: World, day: date, honest: list[dict]) -> tuple[list[dict], list[dict]]:
-    """Fraud payments for one day, and one label for each."""
     payments, labels = [], []
     for pattern, rate in PATTERNS.items():
         name = pattern.__name__

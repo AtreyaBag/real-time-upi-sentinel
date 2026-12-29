@@ -1,4 +1,4 @@
-"""The experiments. The variants of one experiment differ in one thing only."""
+"""The tuning experiments. Within one, only one thing changes between the variants."""
 
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F

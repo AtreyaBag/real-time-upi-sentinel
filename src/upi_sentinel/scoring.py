@@ -18,7 +18,7 @@ MAX_REASONS = 3
 class Reason:
     """Model features that tell the analyst the same thing, and when that thing is true.
 
-    The condition matters. Without it, every flagged payment got the reason YOUNG_MERCHANT, even if
+    I added the condition because every flagged payment got the reason YOUNG_MERCHANT, even if
     it went to a person, because having no merchant age is riskier than an old merchant.
     """
 
@@ -42,7 +42,7 @@ REASONS = {
     ),
     "PAYEE_RECEIVING_FAST": Reason(
         ["payee_payers_60m", "payee_received_60m", "payee_amount_60m"],
-        # Normal for a shop
+        # Shops receive many payments anyway
         lambda p: p["to_merchant"] == 0 and p["payee_received_60m"] >= 2,
     ),
     "RECENT_MONEY_IN": Reason(
@@ -53,7 +53,7 @@ REASONS = {
     "COLLECT_REQUEST": Reason(["is_collect", "to_merchant"], lambda p: p["is_collect"] == 1),
     "LIMITED_KYC": Reason(["kyc_min"], lambda p: p["kyc_min"] == 1),
 }
-# Nothing stands out. Better to say that than to invent a reason
+# Used when no reason above is true
 COMBINATION = "UNUSUAL_COMBINATION"
 
 _boosters = {}
@@ -116,14 +116,12 @@ def load_champion(name: str) -> Model | None:
         if error.error_code == "RESOURCE_DOES_NOT_EXIST":
             return None
         raise
-    # By number, not by alias, so the threshold always belongs to the loaded model
+    # Load by version number. The alias could move in between, and then the threshold wouldn't match
     booster = mlflow.lightgbm.load_model(f"models:/{name}/{version.version}")
     return Model(booster.model_to_string(), float(version.tags["threshold"]), str(version.version))
 
 
 def score_payments(features: DataFrame, model: Model) -> DataFrame:
-    """One row for each payment: score, decision, reasons and the model version that decided."""
-
     @F.pandas_udf("risk_score DOUBLE, model_reasons ARRAY<STRING>")
     def scored(values: pd.DataFrame) -> pd.DataFrame:
         return model.score(values)
@@ -138,7 +136,7 @@ def score_payments(features: DataFrame, model: Model) -> DataFrame:
             "_scored.risk_score",
             "flagged",
             "rule_hits",
-            # Why it was flagged: rules an analyst knows first, then the model's own reasons
+            # Rules first because analysts know them, then the model's reasons
             F.when(
                 F.col("flagged"), F.array_distinct(F.concat("rule_hits", "_scored.model_reasons"))
             )

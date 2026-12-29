@@ -1,7 +1,7 @@
 """Asks an LLM for a short summary of each high-risk alert, and checks every answer.
 
-This runs after the pipeline, not inside it. The alert already has its facts in plain English, so
-if the model is slow, down or wrong, the analyst can still work. Every attempt is stored in
+This runs after the pipeline. The alerts already have their facts in plain English by then, so
+analysts can work even if the model is down. Every attempt is stored in
 ``gold.alert_summaries``, but only answers that pass all checks are shown.
 """
 
@@ -17,7 +17,7 @@ from pyspark.sql import functions as F
 from .config import Layout
 
 MODEL = "system.ai.meta-llama-3-3-70b-instruct"
-# Raise it when the prompt or the checks change. Older summaries are then written again
+# Increase this after changing the prompt or the checks, so that old summaries are redone
 PROMPT_VERSION = 5
 MAX_REJECTED = 2  # Answers that failed a check. The second attempt is told why
 MAX_FAILED = 10  # Calls that failed, for example while the service was down
@@ -31,8 +31,8 @@ PATTERNS = {
     "impossible_travel": "payments too far apart for the time between them",
     "unclear": "none of the others fits",
 }
-# A pattern may be suggested only if one of the facts matches the first expression. The summary must
-# then match the second, so that it does not leave out what the pattern rests on.
+# The model may only suggest a pattern if a fact matches the first expression. The summary then has
+# to match the second one, so it mentions what the pattern is based on.
 EVIDENCE = {
     "rapid_burst": (r"payment within", r"payments?\b.*\b(minute|hour)", "the number of payments"),
     "mule_account": (r"received .* different payers", r"\b(payers|people)\b", "the many payers"),
@@ -82,7 +82,7 @@ SCHEMA = (
     "created_at TIMESTAMP"
 )
 
-# Words that make a claim, and must therefore also appear in the facts in one form or another
+# If a summary uses one of these words, the facts have to mention the topic too
 TOPICS = {
     "device": r"\b(devices?|phones?|handsets?)\b",
     "place": r"\b(km|kilomet\w+|locations?|cit(y|ies)|distances?|travel\w*)\b",
@@ -94,7 +94,7 @@ TOPICS = {
     "earlier history": r"\b(30 days|usual\w*|largest|earlier|typical\w*)\b"
     r"|\bprevious(?! \d+ minutes)",
 }
-# "Not in the previous 30 days" is what the facts can say. "Never" and "not before" are not
+# The facts only go back 30 days, so a summary can't say "never" or "not before"
 ALWAYS = re.compile(
     r"\bnever\b|\bfirst[- ]time\b|(\bnot|n't)\b[^.]*\bbefore\b(?! this)", re.IGNORECASE
 )
@@ -103,7 +103,7 @@ NEW_DEVICE = re.compile(
     r"\b(new|unfamiliar|unknown)\b[^.]{0,20}\bdevice|\bdevice\b[^.]{0,20}\b(new|unfamiliar|unknown)\b",
     re.IGNORECASE,
 )
-# Wrong only next to a count. "Many people paid the payee, including this payer" is true
+# Only wrong next to a count. "Many people paid the payee, including this payer" is fine
 INCLUDING = re.compile(r"\d payments?\b[^.]*\bincluding\b[^.]*\b(this|payer|rs)\b", re.IGNORECASE)
 HABIT = re.compile(r"\bnot (typically|usually|normally|commonly|regularly) used?\b", re.IGNORECASE)
 VERDICT = re.compile(
@@ -222,7 +222,7 @@ def problems(answer: str | None, facts: list[str]) -> list[str]:
 
 
 def prepare(spark: SparkSession, layout: Layout) -> None:
-    """The table of attempts, and the view analysts read. Safe to repeat.
+    """The table of attempts, and the view analysts read. Can be run again.
 
     ``facts_key`` ties a summary to the facts it was written from. If a rebuild changes an alert's
     facts, the old summary is no longer shown and the alert gets a new one. The same holds for a
@@ -306,7 +306,7 @@ def summarise(spark: SparkSession, layout: Layout, limit: int, model: str, ask=a
         prompt = prompts[alert.txn_id]
         if alert.txn_id in blocked:
             status, found, answer = "BLOCKED", ["personal data in the facts"], None
-            prompt = None  # Never sent, and not copied here either
+            prompt = None  # It wasn't sent, and shouldn't be stored either
         elif error:
             status, found = "FAILED", [error]
         elif found := problems(answer, alert.facts):

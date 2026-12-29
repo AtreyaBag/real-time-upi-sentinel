@@ -1,9 +1,9 @@
 """Lets a second model judge some of the accepted summaries, and compares patterns with the labels.
 
-The checks in ``summaries.py`` catch wrong numbers and invented topics, but not every wrong claim.
-So a different model reads each summary next to its facts and lists what isn't supported. It can be
-wrong too. That's why it also gets summaries with an error I planted, to see how many it misses,
-and why its findings are printed in full, so that somebody can look at them.
+The checks in ``summaries.py`` catch wrong numbers and invented topics, but a wrong claim can still
+get through. Here a different model reads each summary next to its facts and lists what isn't
+supported. It can be wrong too, so I also give it summaries with a planted error to see how many it
+misses, and print everything it finds.
 """
 
 import argparse
@@ -16,7 +16,7 @@ from .config import Layout
 from .summaries import PROMPT_VERSION
 
 JUDGE = "system.ai.gpt-oss-120b"
-MAX_TOKENS = 3000  # This model thinks first, and a lower limit cuts its answer off without an error
+MAX_TOKENS = 3000  # Includes its reasoning. With less the answer gets cut off, without any error
 
 QUESTION = """You check summaries of suspicious payments. List every claim in the summary that the
 facts do not support or that contradicts them: a wrong number, a wrong direction (who paid, who
@@ -87,7 +87,6 @@ def plant(rows: list) -> dict[str, tuple[str, str, list[str]]]:
 
 
 def judge(spark: SparkSession, pairs: dict[str, tuple]) -> dict[str, list[str] | None]:
-    """The findings for each id, from its summary and facts."""
     prompts = [
         (name, QUESTION + "\n".join(f"- {fact}." for fact in facts) + f"\nSummary: {summary}")
         for name, (summary, facts) in pairs.items()

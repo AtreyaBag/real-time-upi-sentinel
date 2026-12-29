@@ -2,7 +2,6 @@
 
 Decisions go to ``silver.decisions``, and the latest one for a payment is its label. Alerts come
 from ``gold.alert_details``. Publishing an alert again can change its text, but never a decision.
-If there's nothing new, nothing changes.
 """
 
 import argparse
@@ -47,7 +46,7 @@ def content(details: DataFrame) -> DataFrame:
     """What the app shows for each alert. ``content_key`` changes when any of it does."""
     rows = details.withColumns(
         {
-            # As text with its offset, so that no time zone setting on the way can shift it
+            # As text with the offset, otherwise a time zone setting on the way could shift it
             "event_ts": F.date_format("event_ts", "yyyy-MM-dd'T'HH:mm:ss.SSSSSSXXX"),
             "txn_status": F.col("status"),
             "payer": F.expr(governance.address("payer_vpa")),
@@ -70,7 +69,8 @@ def connect(endpoint: str, database: str, wait: float = 60) -> psycopg.Connectio
     client = WorkspaceClient()
     status = client.postgres.get_endpoint(endpoint).status
     if status.disabled:
-        kind = EndpointType.ENDPOINT_TYPE_READ_WRITE  # Required, but not changed
+        # The API wants the type too, although it stays the same
+        kind = EndpointType.ENDPOINT_TYPE_READ_WRITE
         enabled = Endpoint(spec=EndpointSpec(endpoint_type=kind, disabled=False))
         client.postgres.update_endpoint(endpoint, enabled, FieldMask(["spec.disabled"])).wait()
     host = status.hosts.host
@@ -119,7 +119,7 @@ def publish(rows: DataFrame, connection: psycopg.Connection) -> dict[str, int]:
         sql.SQL("{0} = excluded.{0}").format(sql.Identifier(n)) for n in names[1:]
     )
     with connection.transaction():
-        # Two runs at the same time would undo each other's changes
+        # Only one run at a time, or they'd undo each other's changes
         connection.execute("SELECT pg_advisory_xact_lock(hashtext('review.publish'))")
         known = dict(connection.execute("SELECT txn_id, content_key FROM review.alerts").fetchall())
         keys = {r.txn_id: r.content_key for r in rows.select("txn_id", "content_key").collect()}
@@ -200,13 +200,12 @@ def collect(spark: SparkSession, layout: Layout, connection: psycopg.Connection)
 
 
 def problems(spark: SparkSession, layout: Layout, connection: psycopg.Connection) -> list[str]:
-    """Everything that doesn't match between the queue and the lakehouse."""
     found = []
     ids = "SELECT decision_id::text FROM review.decisions"
     stored = {name for (name,) in connection.execute(ids).fetchall()}
     rows = spark.table(layout.table("silver", "decisions")).select("decision_id").collect()
     copied = [row.decision_id for row in rows]
-    # An analyst may have decided since the copy was made, so a newer decision is no problem
+    # Decisions made after the copy are fine, the next run picks them up
     if len(copied) != len(set(copied)):
         found.append("a decision was copied twice")
     if set(copied) - stored:

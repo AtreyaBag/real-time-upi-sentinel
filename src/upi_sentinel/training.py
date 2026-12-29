@@ -19,7 +19,7 @@ from .streaming import FEATURES
 DAY_MS = 86_400_000
 TARGET_PRECISION = 0.9
 
-# Leave these out, or the model learns the calendar and how long a customer has been around
+# With these the model would learn the calendar and how long a customer has been around
 NOT_IN_MODEL = {"hour", "sent_30d"}
 MODEL_FEATURES = [f for f in FEATURES if f not in NOT_IN_MODEL]
 
@@ -87,7 +87,6 @@ def pick_threshold(scores, is_fraud, precision: float = TARGET_PRECISION) -> flo
 
 
 def evaluate(flagged: pd.Series, pattern: pd.Series) -> dict:
-    """Precision, recall, and the share of each fraud pattern that was caught."""
     fraud = pattern.notna()
     caught = int((flagged & fraud).sum())
     return {
@@ -101,7 +100,7 @@ def evaluate(flagged: pd.Series, pattern: pd.Series) -> dict:
 
 
 def fit(examples: pd.DataFrame, split: Split):
-    """The model and its threshold. Neither has seen the test days."""
+    """Train the model and pick its threshold, without the test days."""
     import lightgbm
 
     part = split.assign(examples["ts"])
@@ -114,7 +113,7 @@ def fit(examples: pd.DataFrame, split: Split):
         valid_sets=[lightgbm.Dataset(values[valid], fraud[valid].astype(int))],
         callbacks=[lightgbm.early_stopping(50, verbose=False)],
     )
-    # Drop the trees after the best one, so every later use of the model gives the same scores
+    # Drop the trees after the best round, otherwise the saved model scores differently
     booster = lightgbm.Booster(
         model_str=booster.model_to_string(num_iteration=booster.best_iteration)
     )
@@ -123,7 +122,6 @@ def fit(examples: pd.DataFrame, split: Split):
 
 
 def report(booster, threshold: float, examples: pd.DataFrame) -> dict:
-    """The model next to the rules on the same payments."""
     pattern = examples["pattern"]
     scores = pd.Series(
         booster.predict(examples[booster.feature_name()].astype("float64")), examples.index

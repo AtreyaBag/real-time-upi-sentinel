@@ -16,7 +16,7 @@ def _vpa(name: str) -> str:
 
 
 def _timestamp(name: str) -> str:
-    # With a format, because a plain cast turns "2026" into 1 January
+    # A plain cast would turn "2026" into 1 January
     return f"try_to_timestamp({name}, '{TIMESTAMP_FORMAT}')"
 
 

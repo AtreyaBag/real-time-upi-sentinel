@@ -11,7 +11,7 @@ from pyspark.sql import functions as F
 HIGH_RISK = 0.9
 FLIGHT_KMH = 900  # As in the IMPOSSIBLE_TRAVEL rule
 
-# Categories come from a feed, so don't repeat an unknown one word for word
+# Categories come from a feed and end up in the LLM prompt, so only use the ones I know
 CATEGORIES = {
     "grocery",
     "restaurant",
@@ -176,7 +176,7 @@ def build(scores: DataFrame, features: DataFrame, enriched: DataFrame) -> DataFr
     """One alert for each flagged payment.
 
     ``scores`` may be a stream. The other two are looked up, and always hold the payment already,
-    because its score was calculated from them. There's no LLM in here on purpose.
+    because its score was calculated from them.
     """
     known = features.select("txn_id", *[c for c in FACT_INPUTS if c in features.columns])
     details = enriched.select(

@@ -30,8 +30,6 @@ class Sent(NamedTuple):
 
 
 class Received(NamedTuple):
-    """A payment as remembered for its payee."""
-
     ts: int
     txn_id: str
     amount: float

@@ -69,7 +69,6 @@ def profiles(spark: SparkSession, rows: int) -> DataFrame:
 
 
 def merchants(spark: SparkSession, rows: int) -> DataFrame:
-    """A small table to look things up in."""
     return spark.range(sizes(rows)["merchants"]).selectExpr(
         f"{_vpa('m', 'id')} AS vpa",
         "element_at(array('food', 'fuel', 'bills', 'travel', 'health'),"

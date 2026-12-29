@@ -17,8 +17,8 @@ from store import NotReady, Rejected, Store, SwitchedOff, Unavailable, lakebase_
 
 STATIC = Path(__file__).parent / "static"
 STATUSES = Literal["OPEN", "ESCALATED", "BLOCKED", "CLEARED"]
-# I'd use 503 here, but Databricks Apps then repeats the request twice. We've already waited for the
-# database at this point, so the analyst would wait three times as long.
+# Should be 503, but Databricks Apps repeats the request twice after a 503. The app has already
+# waited for the database by then, so the analyst would wait three times as long.
 DOWN = 500
 SECURITY = {
     "Content-Security-Policy": "default-src 'self'; frame-ancestors 'self'",
@@ -93,7 +93,7 @@ def create_app(store: Store) -> FastAPI:
 
     @app.get("/healthz")
     def health() -> dict:
-        return {"status": "ok"}  # Doesn't touch the database, so it never wakes it up
+        return {"status": "ok"}  # Don't query the database here, that would wake it up
 
     @app.get("/api/summary")
     def summary(who: Analyst) -> dict:

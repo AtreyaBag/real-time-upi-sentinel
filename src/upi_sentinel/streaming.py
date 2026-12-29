@@ -7,8 +7,7 @@ It needs two steps, because a payment belongs to two accounts:
    goes to its payer, who gets a result, and to a personal payee, who only remembers it.
 
 A late payment still gets the right features, from everything before it that has arrived. Payments
-that were already scored without it stay as they are. You couldn't take back a real decision
-either.
+that were already scored without it aren't scored again.
 """
 
 from collections.abc import Iterable, Iterator
@@ -40,8 +39,8 @@ SENT_STATE = (
 )
 RECEIVED_STATE = "ts LONG, txn_id STRING, amount DOUBLE, payer STRING, success BOOLEAN"
 
-# Every micro-batch saves all state partitions, even the empty ones. A live batch has maybe a few
-# dozen rows, so with the default number of partitions most of the time went into saving nothing.
+# Every micro-batch saves all state partitions, even the empty ones. A live batch only has a few
+# dozen rows, and with the default number most of the time went into saving empty partitions.
 STATE_CONF = {"spark.sql.streaming.stateStore.partitions": "8"}
 
 # Facts known from the payment itself and from the profiles at that moment
@@ -72,7 +71,6 @@ def _ddl(columns: dict[str, str]) -> str:
 
 
 def prepare(enriched: DataFrame) -> DataFrame:
-    """The few columns the state needs, plus the attributes."""
     return enriched.select(
         *IDENTITY,
         F.expr("unix_millis(event_ts)").alias("ts"),
@@ -156,7 +154,7 @@ def _run(frame: DataFrame, key: str, processor: StatefulProcessor, schema: str) 
         statefulProcessor=processor,
         outputStructType=StructType.fromDDL(schema),
         outputMode="Append",
-        # No timers. Old entries are dropped the next time the account is used
+        # I don't use timers. Old entries go the next time the account is used
         timeMode="None",
     )
 
@@ -168,7 +166,7 @@ def add_payee_features(prepared: DataFrame) -> DataFrame:
 
 
 def add_payer_features(with_payee: DataFrame) -> DataFrame:
-    """One row in, one row out, although a payment to a person is also sent to its payee."""
+    """A payment to a person also goes to its payee, but only the payer's copy gives a row."""
     to_payer = F.struct(F.col("payer_vpa").alias("account"), F.lit(True).alias("is_sender"))
     to_payee = F.struct(F.col("payee_vpa").alias("account"), F.lit(False).alias("is_sender"))
     copies = F.when(F.col("to_merchant") == 1, F.array(to_payer)).otherwise(

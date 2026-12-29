@@ -351,7 +351,7 @@ def test_a_connection_closed_by_the_server_is_replaced(app, queue):
 
 @pytest.mark.parametrize("moment", [b"review.decide", b"COMMIT"])
 def test_a_decision_whose_answer_is_lost_is_stored_once(server, queue, moment):
-    """Lost before the commit it must be repeated, and lost after it must not be."""
+    """If it gets lost before the commit, the app has to repeat it. After the commit it must not."""
     review_queue.set_up(queue, "app")
     add_alerts(queue, "T1")
     proxy = Proxy(server.port)

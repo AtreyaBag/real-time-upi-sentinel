@@ -27,7 +27,7 @@ def promote(client, source: str, target: str) -> str | None:
     copy = client.copy_model_version(f"models:/{source}/{champion.version}", target)
     for key, value in {**champion.tags, SOURCE: origin}.items():
         client.set_model_version_tag(target, copy.version, key, value)
-    # Last, so that a champion always has its threshold
+    # Do this last. The champion can't be used without its threshold tag
     client.set_registered_model_alias(target, ALIAS, copy.version)
     return str(copy.version)
 

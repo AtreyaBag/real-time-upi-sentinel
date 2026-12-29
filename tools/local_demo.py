@@ -115,9 +115,8 @@ def main() -> None:
         with suppress(KeyboardInterrupt):
             uvicorn.run(app, port=PORT, log_level="warning")
     finally:
-        signal.signal(
-            signal.SIGINT, signal.SIG_IGN
-        )  # A second Ctrl+C must not leave Postgres behind
+        # Ignore a second Ctrl+C, otherwise Postgres keeps running
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         database.remove()
 
 

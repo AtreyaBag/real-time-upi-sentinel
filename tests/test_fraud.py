@@ -1,5 +1,3 @@
-"""Rules, model, scores and checks."""
-
 import random
 from datetime import UTC, datetime
 

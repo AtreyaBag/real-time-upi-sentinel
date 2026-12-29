@@ -5,8 +5,6 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Layout:
-    """Where each layer lives. The bundle passes ``catalog`` in for the current target."""
-
     catalog: str
 
     def __post_init__(self) -> None:
