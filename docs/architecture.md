@@ -60,8 +60,8 @@ doesn't use any quota.
 | `ops` | | `check_results`, `latest_checks`, `feed_quality`, `rejected_rows`, `payment_totals`, `deployment`, and the masks |
 
 I compared both lists with what really exists in dev and prod on 27 December 2026, and they matched.
-`tests/test_docs.py` compares them with the bundle and the code on every push, so CI fails when this page is out of
-date.
+`tests/test_docs.py` compares them with the bundle and the code before every deploy, which stops if this page is out
+of date.
 
 ## How I keep it correct
 

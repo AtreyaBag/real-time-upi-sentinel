@@ -124,6 +124,6 @@ Details: [Spark tuning](tuning.md).
 - [x] The demo has been walked through on Databricks, as its page describes it.
 
 Details: [how the setup was tried](setup.md#what-was-tried), and the [architecture page](architecture.md#tables),
-which matches dev and prod. `tests/test_docs.py` checks names, links and sources on every push. The [demo](demo.md)
+which matches dev and prod. `tests/test_docs.py` checks names, links and sources before every deploy. The [demo](demo.md)
 ran in the test target on 27 December 2026, and I corrected its page afterwards. There the review app was only used
 over HTTP, and in a browser only in the local tests.
