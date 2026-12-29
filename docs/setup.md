@@ -205,7 +205,8 @@ Fork this repository and allow Actions in the fork. Then:
 The workflow asks for the same list, from [`databricks.cfg`](../.github/databricks.cfg). The scopes limit what
 somebody can do with a stolen secret, but only so far. Whoever can start a job can run code as the deploy account.
 
-From now on every push to `main` is deployed, see [delivery](delivery.md). Prod gets its model from dev, but dev
+From now on every push to `main` is deployed, unless it only changes docs or benchmarks, see
+[delivery](delivery.md). Prod gets its model from dev, but dev
 doesn't have one yet. So **after the first deploy to dev and before you approve prod**, start these on the Jobs &
 Pipelines page, one after the other:
 
